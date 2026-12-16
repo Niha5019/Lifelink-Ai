@@ -1,0 +1,36 @@
+# Secrets & local environment files
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Database backups & runtime artifacts
+backend/backups/
+**/backups/
+*.log
+hs_err_pid*.log
+replay_pid*.log
+
+# Dependencies & build outputs
+node_modules/
+**/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+mobile/build/
+mobile/.dart_tool/
+mobile/.flutter-plugins-dependencies
+**/Flutter/ephemeral/
+mobile/android/.gradle/
+mobile/android/.kotlin/
+mobile/android/build/
+mobile/android/local.properties
+backend/src/ai/matcher_weights.json
+
+# IDE & OS files
+.idea/
+**/.idea/
+.vscode/
+.DS_Store
+Thumbs.db
