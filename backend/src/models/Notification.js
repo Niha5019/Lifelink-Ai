@@ -30,6 +30,7 @@ const NotificationSchema = new mongoose.Schema({
       'ELIGIBILITY_RESTORED',
       'NEXT_DONATION_REMINDER',
       'DONOR_VERIFIED',
+      'REWARD_UPDATE',
       'GENERAL'
     ],
     default: 'BLOOD_REQUEST'

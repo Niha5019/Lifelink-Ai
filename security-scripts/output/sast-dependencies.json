@@ -1,0 +1,339 @@
+{
+  "generatedAt": "2026-12-17T17:10:06.321Z",
+  "backendDir": "backend",
+  "toolMeta": {
+    "semgrep": {
+      "executed": false,
+      "status": "Not run / not installed locally"
+    },
+    "trivy": {
+      "executed": false,
+      "status": "Not run / not installed locally"
+    },
+    "gitleaks": {
+      "executed": false,
+      "status": "Not run / not installed locally"
+    },
+    "npmAudit": {
+      "executed": false,
+      "status": "Blocked or offline"
+    }
+  },
+  "findingsCount": 20,
+  "findings": [
+    {
+      "id": "SAST-001",
+      "source": "Static Analysis (SAST)",
+      "severity": "High",
+      "vulnerabilityType": "Weak Local JWT_SECRET Configuration in Environment File",
+      "filePath": "backend/.env",
+      "endpoint": "JWT authentication layer",
+      "description": "The local backend `.env` file configures `JWT_SECRET` using a predictable placeholder/weak pattern (detected without printing secret material; `.env` itself is gitignored).",
+      "exploitationScenario": "If predictable `.env` values are reused in staging or production deployments, forged JWT tokens could pass signature validation.",
+      "impact": "Predictable signing key compromises token confidentiality/authenticity across deployments.",
+      "recommendedFix": "Generate a cryptographically random >=256-bit secret (`openssl rand -hex 32`) for all environments and enforce `validateProductionConfig` across non-test environments too."
+    },
+    {
+      "id": "SAST-002",
+      "source": "Static Analysis (SAST)",
+      "severity": "Critical",
+      "vulnerabilityType": "Hardcoded JWT Signing & Verification Fallback Secret",
+      "filePath": "backend/src/index.js:210, backend/src/middleware/auth.js:17, backend/src/routes/auth.js:102",
+      "endpoint": "All protected API & Socket.IO endpoints",
+      "description": "JWT signing and verification fall back to a literal hardcoded string when process.env.JWT_SECRET is unset.",
+      "exploitationScenario": "If a deployment omits JWT_SECRET, anyone reading source control knows the exact HMAC key and can mint valid bearer tokens for arbitrary user IDs and roles.",
+      "impact": "Complete authentication bypass and account takeover across all users and staff accounts.",
+      "recommendedFix": "Fail fast at startup if required cryptographic secrets are absent in all environments (never supply fallback string literals); replace shared static verification keys with authenticated per-user Hospital/BloodBank accounts."
+    },
+    {
+      "id": "SAST-003",
+      "source": "Static Analysis (SAST)",
+      "severity": "Medium",
+      "vulnerabilityType": "JWT Verification Without Explicit Algorithm Allowlist",
+      "filePath": "backend/src/index.js:210, backend/src/middleware/auth.js:17",
+      "endpoint": "Protected API routes & Socket.IO handshake",
+      "description": "jwt.verify() is invoked without specifying an explicit `{ algorithms: [\"HS256\"] }` option.",
+      "exploitationScenario": "If key material or configuration ever migrates toward asymmetric keys, omitted algorithm pinning widens the attack surface for algorithm confusion.",
+      "impact": "Reduced cryptographic verification strictness on session tokens.",
+      "recommendedFix": "Pass `{ algorithms: [\"HS256\"] }` explicitly to jwt.verify() and keep JWT lifetimes short with refresh/revocation support."
+    },
+    {
+      "id": "SAST-004",
+      "source": "Static Analysis (SAST)",
+      "severity": "Low",
+      "vulnerabilityType": "Detailed Error Message Exposure in Non-Production Responses",
+      "filePath": "backend/src/index.js:516",
+      "endpoint": "Global Express Error Handler & Route Catch Blocks",
+      "description": "When NODE_ENV is not strictly \"production\", internal Mongoose/runtime error messages (e.g., CastError or schema details) are returned directly in JSON API error bodies.",
+      "exploitationScenario": "Staging or misconfigured deployments without NODE_ENV=production leak database field names, ObjectId casting details, and stack hints.",
+      "impact": "Information disclosure aiding targeted schema probing.",
+      "recommendedFix": "Return generic client error messages consistently across environments; log full error diagnostics server-side with structured redaction."
+    },
+    {
+      "id": "SAST-005",
+      "source": "Static Analysis (SAST)",
+      "severity": "Medium",
+      "vulnerabilityType": "JWT Accepted in WebSocket Query String & Global Socket.IO PII/Status Broadcasts",
+      "filePath": "backend/src/index.js:204",
+      "endpoint": "Socket.IO handshake & global io.emit channels",
+      "description": "Socket.IO accepts authentication tokens via URL query string (`handshake.query.token`), risking proxy/log exposure, and routes use global `io.emit(...)` broadcasts (`new_sos_request`, `request_status_update`, `donation_confirmed`) sending request/donor IDs and names to all connected sockets.",
+      "exploitationScenario": "Any connected client passively listening to Socket.IO receives global notifications containing `requestId`, `acceptedDonorName`, and status transitions for unrelated patients and donors.",
+      "impact": "Token exposure in access logs and cross-user real-time metadata leakage.",
+      "recommendedFix": "Restrict Socket.IO auth solely to `socket.handshake.auth.token` (header/auth payload) and emit sensitive updates only to authorized rooms (`request_<id>`, `user_<id>`)."
+    },
+    {
+      "id": "SAST-006",
+      "source": "Static Analysis (SAST)",
+      "severity": "Medium",
+      "vulnerabilityType": "Missing Content-Security-Policy (CSP) & Helmet Hardening",
+      "filePath": "backend/src/middleware/security.js:103",
+      "endpoint": "Global HTTP Middleware (all endpoints)",
+      "description": "Custom securityHeaders middleware omits Content-Security-Policy (CSP) headers and relies on manual headers instead of helmet.",
+      "exploitationScenario": "Inline scripts or unexpected origins returned by HTML endpoints (such as /reset-password fallback HTML) lack CSP defense-in-depth containment.",
+      "impact": "Increased blast radius if any reflected or stored XSS condition occurs on backend-rendered responses.",
+      "recommendedFix": "Adopt helmet() with a strict Content-Security-Policy directive for API and fallback HTML responses."
+    },
+    {
+      "id": "SAST-007",
+      "source": "Static Analysis (SAST)",
+      "severity": "Medium",
+      "vulnerabilityType": "Missing Authorization Scope & ObjectId Validation (IDOR on Hospital Inventory Forecast)",
+      "filePath": "backend/src/routes/ai.js:423",
+      "endpoint": "GET /api/ai/predict-shortage",
+      "description": "Accepts arbitrary `req.query.hospitalId` from any authenticated user without checking role/hospital ownership or verifying `mongoose.Types.ObjectId.isValid`.",
+      "exploitationScenario": "Any regular account queries operational shortage forecasts and inventory metrics for arbitrary hospital IDs.",
+      "impact": "Unauthorized disclosure of hospital operational inventory metrics and 500 CastError on malformed IDs.",
+      "recommendedFix": "Validate `ObjectId.isValid(hospitalId)` and scope arbitrary `hospitalId` lookups to authorized Hospital/BloodBank accounts or intentionally anonymized public summaries."
+    },
+    {
+      "id": "SAST-008",
+      "source": "Static Analysis (SAST)",
+      "severity": "Medium",
+      "vulnerabilityType": "File Upload Validation Relies on Declared MIME/Extension Without Magic-Byte Verification",
+      "filePath": "backend/src/routes/ai.js:317",
+      "endpoint": "POST /api/ai/analyze-report",
+      "description": "Report uploads inspect client-provided `mimeType` and filename extension without verifying binary magic headers (`%PDF-`, PNG/JPEG signatures) before decoding and forwarding content.",
+      "exploitationScenario": "A caller labels an arbitrary payload as `image/png` or `application/pdf` to bypass declared-type checks before downstream parser/LLM processing.",
+      "impact": "Spoofed file ingestion and wasted upstream LLM processing quotas.",
+      "recommendedFix": "Inspect decoded buffer magic bytes (`%PDF`, `FFD8FF`, `89504E47`) and reject mismatched content types prior to parsing or upstream AI calls."
+    },
+    {
+      "id": "SAST-009",
+      "source": "Static Analysis (SAST)",
+      "severity": "High",
+      "vulnerabilityType": "Hardcoded Legacy Weak Password Backdoor / Auto-Migration",
+      "filePath": "backend/src/routes/auth.js:279",
+      "endpoint": "POST /api/auth/login",
+      "description": "Login handler explicitly compares submitted passwords against hardcoded weak strings (\"12345678\", \"1234678\") and auto-migrates accounts without bcrypt verification.",
+      "exploitationScenario": "Legacy accounts lacking hashed credentials or matching migration edge cases are validated directly against static trivial passwords.",
+      "impact": "Unauthorized account access on legacy/seeded records and violation of standard credential storage policies.",
+      "recommendedFix": "Remove plaintext weak-password checks immediately; force password reset via secure single-use reset tokens for any account without a valid bcrypt hash."
+    },
+    {
+      "id": "SAST-010",
+      "source": "Static Analysis (SAST)",
+      "severity": "Medium",
+      "vulnerabilityType": "Privilege Escalation Surface via Unvalidated Profile Field Updates & Role Check Inconsistency",
+      "filePath": "backend/src/routes/auth.js:424",
+      "endpoint": "PUT /api/auth/profile",
+      "description": "Profile updates allow self-modifying donor attributes (`bloodGroup`, `lastDonationDate`, switching between `REQUEST_BLOOD_USER` and `DONOR`) and rely on raw `req.user.role` string array check rather than canonical role helpers; public registration also accepts weak 6-character minimum passwords.",
+      "exploitationScenario": "A user alters donation dates to bypass cooldown checks or registers weak dictionary passwords (`length >= 6`, no complexity enforcement at registration even though reset-password enforces complexity).",
+      "impact": "Inconsistent password policy enforcement and eligibility cooldown manipulation.",
+      "recommendedFix": "Enforce consistent password complexity (>=8 chars, mixed character classes) at `/register` matching `/reset-password`; derive cooldown `lastDonationDate` solely from verified Donation records."
+    },
+    {
+      "id": "SAST-011",
+      "source": "Static Analysis (SAST)",
+      "severity": "High",
+      "vulnerabilityType": "Hardcoded Confirmation OTP HMAC Pepper Fallback",
+      "filePath": "backend/src/routes/donations.js:44",
+      "endpoint": "/api/donations/:requestId/* confirmation OTP routes",
+      "description": "Donation confirmation OTP hashing falls back to a literal hardcoded pepper string when JWT_SECRET is unset.",
+      "exploitationScenario": "Without JWT_SECRET set, OTP HMAC hashes use a known repository literal, weakening offline brute-force resistance of 6-digit OTP hashes.",
+      "impact": "Predictable OTP hash pepper in misconfigured environments.",
+      "recommendedFix": "Fail fast at startup if required cryptographic secrets are absent in all environments (never supply fallback string literals); replace shared static verification keys with authenticated per-user Hospital/BloodBank accounts."
+    },
+    {
+      "id": "SAST-012",
+      "source": "Static Analysis (SAST)",
+      "severity": "High",
+      "vulnerabilityType": "Hardcoded Shared Staff Verification Key Fallback",
+      "filePath": "backend/src/routes/donations.js:996, backend/src/routes/donations.js:1728, backend/src/routes/rewards.js:312",
+      "endpoint": "/api/donations/staff-screening/:donorId, /api/donations/:requestId/staff-verify, /api/rewards/appointments/:id",
+      "description": "Clinical staff verification checks fall back to a hardcoded static key literal and accept it over API requests.",
+      "exploitationScenario": "Any authenticated user who knows the static fallback verification key (or extracts it from repository history/client config) can approve medical screenings or blood centre visits.",
+      "impact": "Unauthorized medical eligibility clearance, false donation completion, and unearned reward points.",
+      "recommendedFix": "Fail fast at startup if required cryptographic secrets are absent in all environments (never supply fallback string literals); replace shared static verification keys with authenticated per-user Hospital/BloodBank accounts."
+    },
+    {
+      "id": "SAST-013",
+      "source": "Static Analysis (SAST)",
+      "severity": "High",
+      "vulnerabilityType": "Client-Side Trust / Medical Clearance Self-Attestation Bypass",
+      "filePath": "backend/src/routes/donations.js:383",
+      "endpoint": "POST /api/donations/eligibility/check",
+      "description": "The authenticated user can submit `{ medicalApproval: true }` in `POST /api/donations/eligibility/check` and persist `user.medicalApproval = true` directly to their database record.",
+      "exploitationScenario": "A deferred or unapproved donor overrides their medical clearance flag via API parameters without medical staff review.",
+      "impact": "Clinical safety integrity risk: medically deferred users could mark themselves medically approved for matching.",
+      "recommendedFix": "Restrict writes to `medicalApproval`, `isVerifiedDonor`, and `verificationStatus` exclusively to verified Hospital/BloodBank staff routes."
+    },
+    {
+      "id": "SAST-014",
+      "source": "Static Analysis (SAST)",
+      "severity": "High",
+      "vulnerabilityType": "Cross-Tenant Fallback Allowing Modification of First Hospital Inventory",
+      "filePath": "backend/src/routes/inventory.js:14",
+      "endpoint": "GET /api/inventory, PUT /api/inventory/update",
+      "description": "When no Inventory document matches `hospital: req.user.id`, the handler falls back to `await Inventory.findOne()` and returns or overwrites whichever hospital inventory document exists first in MongoDB.",
+      "exploitationScenario": "A newly created Hospital/BloodBank user without an initialized inventory document reads or modifies another hospital’s blood stock inventory via the unscoped fallback.",
+      "impact": "Cross-tenant inventory tampering and data corruption.",
+      "recommendedFix": "Remove the unscoped `Inventory.findOne()` fallback; strictly query/upsert `{ hospital: req.user.id }` for authenticated hospital accounts."
+    },
+    {
+      "id": "SAST-015",
+      "source": "Static Analysis (SAST)",
+      "severity": "Critical",
+      "vulnerabilityType": "Missing Authentication on State-Mutating Simulation Endpoint",
+      "filePath": "backend/src/routes/requests.js:2036",
+      "endpoint": "POST /api/requests/simulate",
+      "description": "POST /api/requests/simulate exposes no authentication (protect) or role guard yet creates/resets user accounts with a hardcoded password (\"password123\"), writes Request and Donation documents, grants points, and emits global Socket.IO events.",
+      "exploitationScenario": "An unauthenticated remote caller invokes the simulation route repeatedly to inject demo accounts, create synthetic SOS records, pollute database state, and trigger server-side timers and global WebSocket notifications.",
+      "impact": "Unauthenticated database pollution, resource exhaustion via background timers, and cross-tenant WebSocket event flooding.",
+      "recommendedFix": "Remove this demo route from production builds, or gate it behind explicit development-only environment checks plus Admin/Staff authentication."
+    },
+    {
+      "id": "SAST-016",
+      "source": "Static Analysis (SAST)",
+      "severity": "Critical",
+      "vulnerabilityType": "Broken Object Level Authorization (Horizontal IDOR) & PII Disclosure",
+      "filePath": "backend/src/routes/requests.js:1664",
+      "endpoint": "GET /api/requests/:id",
+      "description": "GET /api/requests/:id checks only `protect` authentication without verifying that the authenticated caller is the requester, assigned/target donor, or Hospital/BloodBank staff. Any logged-in user can pass an arbitrary request ObjectId and retrieve patientName, hospital details, targetDonor contact info, and acceptedDonors PII.",
+      "exploitationScenario": "An authenticated user iterates or fetches known/enumerated MongoDB ObjectIds on GET /api/requests/:id to harvest private medical request metadata and donor/requester phone/email/address records belonging to unrelated users.",
+      "impact": "Unauthorized disclosure of sensitive patient health/blood-request context and donor personally identifiable information (PII).",
+      "recommendedFix": "Enforce strict participant authorization before returning request details: allow access only if caller owns `request.requester`, matches `request.recipient` or `request.acceptedDonor`, or holds verified Hospital/BloodBank staff role; validate ObjectId upfront."
+    },
+    {
+      "id": "SAST-017",
+      "source": "Static Analysis (SAST)",
+      "severity": "Low",
+      "vulnerabilityType": "Weak Pseudo-Random Generator (Math.random) for Voucher Codes",
+      "filePath": "backend/src/routes/rewards.js:109",
+      "endpoint": "POST /api/rewards/claim",
+      "description": "Reward voucher codes are generated with Math.random() instead of a cryptographically secure random generator.",
+      "exploitationScenario": "A predictable V8 xorshift128+ PRNG stream allows guessing sequentially generated voucher identifiers.",
+      "impact": "Predictable voucher codes could enable enumeration or unauthorized redemption if shared outside user scope.",
+      "recommendedFix": "Use crypto.randomBytes(8).toString(\"hex\").toUpperCase() for all voucher and token identifiers."
+    },
+    {
+      "id": "SAST-018",
+      "source": "Static Analysis (SAST)",
+      "severity": "Critical",
+      "vulnerabilityType": "Business Logic Flaw (Negative Points Credit) & Race Condition (TOCTOU)",
+      "filePath": "backend/src/routes/rewards.js:87",
+      "endpoint": "POST /api/rewards/claim",
+      "description": "POST /api/rewards/claim trusts client-supplied `pointsCost` without asserting a positive finite integer or server-side catalog lookup, and performs a non-atomic read-check-save balance update (`user.rewardsPoints -= pointsCost`).",
+      "exploitationScenario": "Supplying a negative `pointsCost` passes the `< pointsCost` balance check and increases `rewardsPoints` instead of subtracting; additionally, concurrent claim requests can pass the initial balance check simultaneously and double-spend points.",
+      "impact": "Arbitrary reward point inflation and concurrent double-redemption integrity failure.",
+      "recommendedFix": "Validate reward item against a trusted server-side catalog (never accept arbitrary client `pointsCost`), require positive integers, and use an atomic MongoDB conditional decrement (`User.findOneAndUpdate({ _id, rewardsPoints: { $gte: cost } }, { $inc: { rewardsPoints: -cost } })`)."
+    },
+    {
+      "id": "DEP-001",
+      "source": "Dependency Analysis",
+      "severity": "Low",
+      "vulnerabilityType": "Dependency Risk: bcryptjs@2.4.3",
+      "filePath": "backend/package-lock.json",
+      "endpoint": "N/A (Supply Chain / Package)",
+      "description": "bcryptjs@2.4.3 flagged: Maintenance / Password >72-byte silent truncation note. bcryptjs 2.4.x is unmaintained upstream (v3.x released with ESM/TypeScript support and fixes); enforces 72-byte UTF-8 bcrypt input cap unless pre-checked.",
+      "exploitationScenario": "Vulnerable or legacy package behavior in bcryptjs may weaken security boundaries or leave upstream bugs unpatched.",
+      "impact": "Supply-chain maintenance debt or exposure if transitive/direct versions regress.",
+      "recommendedFix": "bcryptjs 2.4.x is unmaintained upstream (v3.x released with ESM/TypeScript support and fixes); enforces 72-byte UTF-8 bcrypt input cap unless pre-checked."
+    },
+    {
+      "id": "DEP-002",
+      "source": "Dependency Analysis",
+      "severity": "Low",
+      "vulnerabilityType": "Dependency Risk: dotenv@16.6.1",
+      "filePath": "backend/package-lock.json",
+      "endpoint": "N/A (Supply Chain / Package)",
+      "description": "dotenv@16.6.1 flagged: Outdated major version (16.x vs 17.x). Update to current maintained major line and ensure .env files are never packaged in images.",
+      "exploitationScenario": "Vulnerable or legacy package behavior in dotenv may weaken security boundaries or leave upstream bugs unpatched.",
+      "impact": "Supply-chain maintenance debt or exposure if transitive/direct versions regress.",
+      "recommendedFix": "Update to current maintained major line and ensure .env files are never packaged in images."
+    }
+  ],
+  "dependencies": [
+    {
+      "packageName": "bcryptjs",
+      "installedVersion": "2.4.3",
+      "dependencyType": "Direct",
+      "severity": "Low",
+      "cveOrAdvisory": "Maintenance / Password >72-byte silent truncation note",
+      "status": "Update Recommended",
+      "remediation": "bcryptjs 2.4.x is unmaintained upstream (v3.x released with ESM/TypeScript support and fixes); enforces 72-byte UTF-8 bcrypt input cap unless pre-checked."
+    },
+    {
+      "packageName": "cors",
+      "installedVersion": "2.8.6",
+      "dependencyType": "Direct",
+      "severity": "None",
+      "cveOrAdvisory": "No known critical CVE in local baseline check (run npm audit / Trivy in connected CI)",
+      "status": "Up-to-date in current branch",
+      "remediation": "Keep pinned via package-lock.json and monitor with GitHub Dependabot / npm audit."
+    },
+    {
+      "packageName": "dotenv",
+      "installedVersion": "16.6.1",
+      "dependencyType": "Direct",
+      "severity": "Low",
+      "cveOrAdvisory": "Outdated major version (16.x vs 17.x)",
+      "status": "Update Recommended",
+      "remediation": "Update to current maintained major line and ensure .env files are never packaged in images."
+    },
+    {
+      "packageName": "express",
+      "installedVersion": "4.22.2",
+      "dependencyType": "Direct",
+      "severity": "None",
+      "cveOrAdvisory": "No known critical CVE in local baseline check (run npm audit / Trivy in connected CI)",
+      "status": "Up-to-date in current branch",
+      "remediation": "Keep pinned via package-lock.json and monitor with GitHub Dependabot / npm audit."
+    },
+    {
+      "packageName": "jsonwebtoken",
+      "installedVersion": "9.0.3",
+      "dependencyType": "Direct",
+      "severity": "None",
+      "cveOrAdvisory": "No known critical CVE in local baseline check (run npm audit / Trivy in connected CI)",
+      "status": "Up-to-date in current branch",
+      "remediation": "Keep pinned via package-lock.json and monitor with GitHub Dependabot / npm audit."
+    },
+    {
+      "packageName": "mongoose",
+      "installedVersion": "8.24.2",
+      "dependencyType": "Direct",
+      "severity": "None",
+      "cveOrAdvisory": "No known critical CVE in local baseline check (run npm audit / Trivy in connected CI)",
+      "status": "Up-to-date in current branch",
+      "remediation": "Keep pinned via package-lock.json and monitor with GitHub Dependabot / npm audit."
+    },
+    {
+      "packageName": "nodemailer",
+      "installedVersion": "10.6.7",
+      "dependencyType": "Direct",
+      "severity": "None",
+      "cveOrAdvisory": "No known critical CVE in local baseline check (run npm audit / Trivy in connected CI)",
+      "status": "Up-to-date in current branch",
+      "remediation": "Keep pinned via package-lock.json and monitor with GitHub Dependabot / npm audit."
+    },
+    {
+      "packageName": "socket.io",
+      "installedVersion": "4.8.3",
+      "dependencyType": "Direct",
+      "severity": "None",
+      "cveOrAdvisory": "No known critical CVE in local baseline check (run npm audit / Trivy in connected CI)",
+      "status": "Up-to-date in current branch",
+      "remediation": "Keep pinned via package-lock.json and monitor with GitHub Dependabot / npm audit."
+    }
+  ]
+}

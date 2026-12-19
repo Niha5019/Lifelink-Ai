@@ -1,0 +1,605 @@
+{
+  "generatedAt": "2026-12-17T17:10:06.207Z",
+  "repoRoot": "C:\\Users\\MY.MAHESHWAR REDDY\\Downloads\\LifeLinkAI\\LifeLinkAI",
+  "backendDir": "backend",
+  "totalSourceFilesScanned": 50,
+  "techStack": {
+    "language": "JavaScript / Node.js",
+    "framework": "Express.js (^4.19.2)",
+    "runtimeVersion": "v24.15.0",
+    "architecture": "Monolithic REST API + Socket.IO WebSockets",
+    "authMechanism": [
+      "JWT (^9.0.2)",
+      "bcryptjs (^2.4.3)"
+    ],
+    "authorizationModel": [
+      "Role-Based Access Control (RBAC) + Resource Ownership Checks"
+    ],
+    "database": [
+      "MongoDB"
+    ],
+    "orm": [
+      "Mongoose (^8.5.1)"
+    ],
+    "apiDocs": "None detected (no Swagger/OpenAPI spec in repository)",
+    "middleware": [
+      "cors (^2.8.5)",
+      "Custom securityHeaders middleware",
+      "Custom sanitizeInput (NoSQL/prototype pollution sanitizer)",
+      "Custom in-memory createRateLimiter",
+      "Custom enforceHttpsInProduction"
+    ],
+    "fileUploads": "Base64 JSON payload ingestion (express.json limit 15mb on /api/ai/analyze-report & 260KB data-URI profilePhoto)",
+    "sessionAndRealtime": [
+      "Stateless Bearer JWT (30d expiry); hashed single-use reset tokens in MongoDB",
+      "Socket.IO (^4.7.5)"
+    ],
+    "thirdPartyIntegrations": [
+      "Nodemailer (^10.6.7)",
+      "Google Gemini REST API",
+      "OpenAI API",
+      "OpenStreetMap Nominatim Geocoding",
+      "OpenStreetMap Overpass API",
+      "OSRM Routing API"
+    ],
+    "detectedFrom": "package.json"
+  },
+  "totalEndpoints": 79,
+  "publicEndpointsCount": 10,
+  "protectedEndpointsCount": 69,
+  "endpoints": [
+    {
+      "endpoint": "/.well-known/assetlinks.json",
+      "method": "GET",
+      "authRequired": "No",
+      "expectedRoles": "Public (Unauthenticated)",
+      "controllerFile": "backend/src/index.js:108"
+    },
+    {
+      "endpoint": "/reset-password",
+      "method": "GET",
+      "authRequired": "No",
+      "expectedRoles": "Public (Unauthenticated)",
+      "controllerFile": "backend/src/index.js:132"
+    },
+    {
+      "endpoint": "/api/status",
+      "method": "GET",
+      "authRequired": "No",
+      "expectedRoles": "Public (Unauthenticated)",
+      "controllerFile": "backend/src/index.js:186"
+    },
+    {
+      "endpoint": "/assistant/status",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:89"
+    },
+    {
+      "endpoint": "/conversations",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:99"
+    },
+    {
+      "endpoint": "/conversations",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:119"
+    },
+    {
+      "endpoint": "/conversations/:id",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:142"
+    },
+    {
+      "endpoint": "/conversations/:id",
+      "method": "DELETE",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:167"
+    },
+    {
+      "endpoint": "/conversations",
+      "method": "DELETE",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:193"
+    },
+    {
+      "endpoint": "/chat",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:210"
+    },
+    {
+      "endpoint": "/analyze-report",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:317"
+    },
+    {
+      "endpoint": "/predict-shortage",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:423"
+    },
+    {
+      "endpoint": "/priority-match",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:506"
+    },
+    {
+      "endpoint": "/supply-demand",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/ai.js:548"
+    },
+    {
+      "endpoint": "/register",
+      "method": "POST",
+      "authRequired": "No",
+      "expectedRoles": "Public (Unauthenticated)",
+      "controllerFile": "backend/src/routes/auth.js:147"
+    },
+    {
+      "endpoint": "/login",
+      "method": "POST",
+      "authRequired": "No",
+      "expectedRoles": "Public (Unauthenticated)",
+      "controllerFile": "backend/src/routes/auth.js:253"
+    },
+    {
+      "endpoint": "/me",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "DONOR",
+      "controllerFile": "backend/src/routes/auth.js:313"
+    },
+    {
+      "endpoint": "/profile",
+      "method": "PUT",
+      "authRequired": "Yes",
+      "expectedRoles": "DONOR",
+      "controllerFile": "backend/src/routes/auth.js:341"
+    },
+    {
+      "endpoint": "/donors",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/auth.js:609"
+    },
+    {
+      "endpoint": "/donors/:id/verify",
+      "method": "PUT",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital, BloodBank, Admin",
+      "controllerFile": "backend/src/routes/auth.js:754"
+    },
+    {
+      "endpoint": "/reverse-geocode",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/auth.js:785"
+    },
+    {
+      "endpoint": "/geocode-hospital",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/auth.js:834"
+    },
+    {
+      "endpoint": "/forgot-password",
+      "method": "POST",
+      "authRequired": "No",
+      "expectedRoles": "Public (Unauthenticated)",
+      "controllerFile": "backend/src/routes/auth.js:939"
+    },
+    {
+      "endpoint": "/reset-password/validate",
+      "method": "GET",
+      "authRequired": "No",
+      "expectedRoles": "Public (Unauthenticated)",
+      "controllerFile": "backend/src/routes/auth.js:1024"
+    },
+    {
+      "endpoint": "/reset-password",
+      "method": "POST",
+      "authRequired": "No",
+      "expectedRoles": "Public (Unauthenticated)",
+      "controllerFile": "backend/src/routes/auth.js:1082"
+    },
+    {
+      "endpoint": "/:recipientId",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/chat.js:33"
+    },
+    {
+      "endpoint": "/:recipientId",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/chat.js:70"
+    },
+    {
+      "endpoint": "/eligibility",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "DONOR",
+      "controllerFile": "backend/src/routes/donations.js:303"
+    },
+    {
+      "endpoint": "/eligibility/check",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/donations.js:354"
+    },
+    {
+      "endpoint": "/reminder",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/donations.js:438"
+    },
+    {
+      "endpoint": "/history",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/donations.js:483"
+    },
+    {
+      "endpoint": "/certificates",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital, BloodBank, Admin",
+      "controllerFile": "backend/src/routes/donations.js:700"
+    },
+    {
+      "endpoint": "/confirm/:requestId",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital, BloodBank, Admin",
+      "controllerFile": "backend/src/routes/donations.js:737"
+    },
+    {
+      "endpoint": "/hospital-queue",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital, BloodBank, Admin",
+      "controllerFile": "backend/src/routes/donations.js:855"
+    },
+    {
+      "endpoint": "/request-verification",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Donor",
+      "controllerFile": "backend/src/routes/donations.js:890"
+    },
+    {
+      "endpoint": "/verify-donor/:donorId",
+      "method": "PUT",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital, BloodBank, Admin",
+      "controllerFile": "backend/src/routes/donations.js:921"
+    },
+    {
+      "endpoint": "/staff-screening/:donorId",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/donations.js:989"
+    },
+    {
+      "endpoint": "/:requestId/donor-complete",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Donor",
+      "controllerFile": "backend/src/routes/donations.js:1049"
+    },
+    {
+      "endpoint": "/:requestId/send-confirmation-otp",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/donations.js:1665"
+    },
+    {
+      "endpoint": "/:requestId/patient-confirm/send-otp",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/donations.js:1666"
+    },
+    {
+      "endpoint": "/:requestId/patient-confirm",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/donations.js:1671"
+    },
+    {
+      "endpoint": "/:requestId/verify-confirmation-otp",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/donations.js:1678"
+    },
+    {
+      "endpoint": "/:requestId/patient-not-received",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/donations.js:1685"
+    },
+    {
+      "endpoint": "/:requestId/requester-confirm",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/donations.js:1692"
+    },
+    {
+      "endpoint": "/:requestId/staff-verify",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/donations.js:1699"
+    },
+    {
+      "endpoint": "/:requestId/complete",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/donations.js:1806"
+    },
+    {
+      "endpoint": "/",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital, BloodBank, Admin",
+      "controllerFile": "backend/src/routes/inventory.js:10"
+    },
+    {
+      "endpoint": "/update",
+      "method": "PUT",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital, BloodBank, Admin",
+      "controllerFile": "backend/src/routes/inventory.js:32"
+    },
+    {
+      "endpoint": "/all",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/inventory.js:66"
+    },
+    {
+      "endpoint": "/",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/notifications.js:9"
+    },
+    {
+      "endpoint": "/unread-count",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/notifications.js:64"
+    },
+    {
+      "endpoint": "/mark-read",
+      "method": "PUT",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/notifications.js:80"
+    },
+    {
+      "endpoint": "/:id/read",
+      "method": "PUT",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/notifications.js:96"
+    },
+    {
+      "endpoint": "/:id",
+      "method": "DELETE",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/notifications.js:117"
+    },
+    {
+      "endpoint": "/create",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/requests.js:78"
+    },
+    {
+      "endpoint": "/stats",
+      "method": "GET",
+      "authRequired": "No",
+      "expectedRoles": "Public (Unauthenticated)",
+      "controllerFile": "backend/src/routes/requests.js:345"
+    },
+    {
+      "endpoint": "/send-to-donor",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/requests.js:374"
+    },
+    {
+      "endpoint": "/:id/donor-respond",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "DONOR",
+      "controllerFile": "backend/src/routes/requests.js:836"
+    },
+    {
+      "endpoint": "/active",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/requests.js:966"
+    },
+    {
+      "endpoint": "/donor-matched",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Donor",
+      "controllerFile": "backend/src/routes/requests.js:1219"
+    },
+    {
+      "endpoint": "/my",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/requests.js:1324"
+    },
+    {
+      "endpoint": "/history",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/requests.js:1374"
+    },
+    {
+      "endpoint": "/:id/tracking",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/requests.js:1416"
+    },
+    {
+      "endpoint": "/:id/requester-location",
+      "method": "PUT",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/requests.js:1538"
+    },
+    {
+      "endpoint": "/:id/matched-donors",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/requests.js:1610"
+    },
+    {
+      "endpoint": "/:id",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/requests.js:1664"
+    },
+    {
+      "endpoint": "/:id/accept",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "DONOR",
+      "controllerFile": "backend/src/routes/requests.js:1701"
+    },
+    {
+      "endpoint": "/:id/status",
+      "method": "PUT",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/requests.js:1757"
+    },
+    {
+      "endpoint": "/simulate",
+      "method": "POST",
+      "authRequired": "No",
+      "expectedRoles": "Public (Unauthenticated)",
+      "controllerFile": "backend/src/routes/requests.js:2036"
+    },
+    {
+      "endpoint": "/leaderboard",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "DONOR",
+      "controllerFile": "backend/src/routes/rewards.js:23"
+    },
+    {
+      "endpoint": "/my",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "DONOR",
+      "controllerFile": "backend/src/routes/rewards.js:40"
+    },
+    {
+      "endpoint": "/claim",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/rewards.js:87"
+    },
+    {
+      "endpoint": "/appointment",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "DONOR",
+      "controllerFile": "backend/src/routes/rewards.js:136"
+    },
+    {
+      "endpoint": "/appointments",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/rewards.js:273"
+    },
+    {
+      "endpoint": "/appointments/:id",
+      "method": "PUT",
+      "authRequired": "Yes",
+      "expectedRoles": "Hospital / BloodBank (handler check)",
+      "controllerFile": "backend/src/routes/rewards.js:297"
+    },
+    {
+      "endpoint": "/nearby-centers",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/rewards.js:448"
+    },
+    {
+      "endpoint": "/route",
+      "method": "GET",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/rewards.js:542"
+    },
+    {
+      "endpoint": "/eligibility",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/rewards.js:573"
+    },
+    {
+      "endpoint": "/questionnaire",
+      "method": "POST",
+      "authRequired": "Yes",
+      "expectedRoles": "Any authenticated user (DONOR, REQUEST_BLOOD_USER, Hospital, BloodBank)",
+      "controllerFile": "backend/src/routes/rewards.js:597"
+    }
+  ]
+}

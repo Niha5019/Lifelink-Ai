@@ -12,6 +12,8 @@ import { ForgotPasswordModal, ResetPasswordScreen } from './components/desktop/A
 import { PatientOtpConfirmModal } from './components/desktop/PatientOtpConfirmModal';
 import { MedicalReportScannerView } from './components/desktop/MedicalReportScannerView';
 import { DesktopAnalyticsCharts } from './components/desktop/DesktopAnalyticsCharts';
+import { LifeLinkLogo } from './components/common/LifeLinkLogo';
+import { SaviorWalletSection, downloadAppreciationCertificate } from './components/rewards/SaviorWalletSection';
 
 const API_HOST = typeof window !== 'undefined' && window.location && window.location.hostname ? window.location.hostname : 'localhost';
 const IS_HTTPS_ORIGIN = typeof window !== 'undefined' && window.location && window.location.protocol === 'https:';
@@ -763,6 +765,14 @@ export default function App() {
 
   // Rewards State
   const [points, setPoints] = useState(0);
+  const [rewardLevel, setRewardLevel] = useState('Bronze Savior');
+  const [levelProgress, setLevelProgress] = useState(null);
+  const [livesHelped, setLivesHelped] = useState(0);
+  const [referralCode, setReferralCode] = useState('');
+  const [referralCodeInput, setReferralCodeInput] = useState('');
+  const [rewardTransactions, setRewardTransactions] = useState([]);
+  const [rewardConfig, setRewardConfig] = useState(null);
+  const [rewardCatalog, setRewardCatalog] = useState([]);
   const [completedCount, setCompletedCount] = useState(0);
   const [badges, setBadges] = useState([]);
   const [claimedRewards, setClaimedRewards] = useState([]);
@@ -1471,6 +1481,16 @@ export default function App() {
       fetchNotifications();
     });
 
+    newSocket.on('rewards_updated', (data) => {
+      if (data && typeof data.points === 'number') setPoints(data.points);
+      if (data?.rewardLevel) setRewardLevel(data.rewardLevel);
+      if (data?.levelProgress) setLevelProgress(data.levelProgress);
+      if (typeof data?.livesHelped === 'number') setLivesHelped(data.livesHelped);
+      fetchRewardsSummary();
+      fetchCertificates();
+      fetchLeaderboard();
+    });
+
     return () => {
       newSocket.off('connect');
       newSocket.off('disconnect');
@@ -1479,6 +1499,7 @@ export default function App() {
       newSocket.off('new_notification');
       newSocket.off('donation_confirmed');
       newSocket.off('donor_eligibility_updated');
+      newSocket.off('rewards_updated');
       newSocket.off('donor_accepted_notification');
       newSocket.off('donor_rejected_notification');
       newSocket.off('user_location_changed');
@@ -2301,13 +2322,21 @@ export default function App() {
       }
       const data = await res.json();
       if (data.success) {
-        setPoints(data.points);
-        setCompletedCount(data.completedCount);
+        setPoints(data.points || 0);
+        setRewardLevel(data.rewardLevel || 'Bronze Savior');
+        setLevelProgress(data.levelProgress || null);
+        setLivesHelped(data.livesHelped ?? data.completedCount ?? 0);
+        setReferralCode(data.referralCode || '');
+        setRewardTransactions(data.transactions || []);
+        if (data.rewardConfig) setRewardConfig(data.rewardConfig);
+        if (data.rewardCatalog) setRewardCatalog(data.rewardCatalog);
+        if (data.certificates) setCertificates(data.certificates);
+        setCompletedCount(data.completedCount || 0);
         setBadges(data.badges || []);
         if (data.achievements) setAchievements(data.achievements);
         if (data.eligibility) setEligibilityInfo(data.eligibility);
         if (data.donationHistory) setDonationHistory(data.donationHistory);
-        setClaimedRewards(data.claimedRewards);
+        setClaimedRewards(data.claimedRewards || []);
       }
     } catch (err) {
       console.error('Error fetching rewards summary:', err);
@@ -2809,7 +2838,8 @@ export default function App() {
           bloodGroup,
           phone,
           address,
-          coordinates: [parseFloat(lon), parseFloat(lat)]
+          coordinates: [parseFloat(lon), parseFloat(lat)],
+          ...(referralCodeInput.trim() ? { referralCode: referralCodeInput.trim().toUpperCase() } : {})
         };
 
     try {
@@ -2862,6 +2892,13 @@ export default function App() {
     setSelectedHistoryRequest(null);
     setEligibilityInfo(null);
     setCertificates([]);
+    setPoints(0);
+    setRewardLevel('Bronze Savior');
+    setLevelProgress(null);
+    setLivesHelped(0);
+    setReferralCode('');
+    setRewardTransactions([]);
+    setClaimedRewards([]);
     setDonorActionBanner(null);
     setSimRequest(null);
     setSimRequestId('');
@@ -3136,33 +3173,12 @@ export default function App() {
       if (data.success) {
         alert(`🎉 Claim Successful! Voucher Code: ${data.claimCode}`);
         setPoints(data.remainingPoints);
+        if (data.rewardLevel) setRewardLevel(data.rewardLevel);
         fetchRewardsSummary();
       } else {
         alert(`❌ Redemption Failed: ${data.message}`);
       }
     } catch (err) {
-      alert('Unable to load data. Please check your connection and try again.');
-    }
-  };
-
-  const handleAddDemoPoints = async () => {
-    const newPoints = points + 100;
-    setPoints(newPoints);
-    try {
-      const res = await fetch(`${API_BASE}/auth/profile`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ rewardsPoints: newPoints })
-      });
-      if (res.status === 401) {
-        handleLogout();
-        return;
-      }
-      fetchRewardsSummary();
-    } catch (_) {
       alert('Unable to load data. Please check your connection and try again.');
     }
   };
@@ -3188,7 +3204,10 @@ export default function App() {
       return (
         <div className="app-container">
           <header>
-            <div className="logo" style={{ cursor: 'pointer' }} onClick={() => setView('landing')}>🩸 LifeLink AI</div>
+            <div className="logo" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.55rem' }} onClick={() => setView('landing')}>
+              <LifeLinkLogo size={34} />
+              <span>LifeLink AI</span>
+            </div>
             <div className="nav-links">
               <button className="btn-secondary" onClick={() => { setAuthMode('login'); setView('login'); }}>Login</button>
               <button className="btn-primary" onClick={() => { setAuthMode('register'); setView('register'); }}>Register</button>
@@ -3196,6 +3215,9 @@ export default function App() {
           </header>
           <main className="main-content">
             <section className="hero-section">
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.25rem' }}>
+                <LifeLinkLogo size={96} />
+              </div>
               <h1 className="hero-title">Real-Time Blood Coordination Powered by Local AI</h1>
               <p className="hero-subtitle">
                 Find the right donor, at the right place, at the right time. LifeLink AI brings patients, compatibility-matching donors, hospitals, and blood banks together on a single, unified live GPS network.
@@ -3236,16 +3258,22 @@ export default function App() {
     return (
       <div className="app-container">
         <header>
-          <div className="logo" style={{ cursor: 'pointer' }} onClick={() => setView('landing')}>🩸 LifeLink AI</div>
+          <div className="logo" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.55rem' }} onClick={() => setView('landing')}>
+            <LifeLinkLogo size={34} />
+            <span>LifeLink AI</span>
+          </div>
           <div className="nav-links">
             <button className="btn-secondary" onClick={() => setView('landing')} style={{ padding: '0.4rem 1rem' }}>Back to Home</button>
           </div>
         </header>
         <main className="main-content auth-wrapper">
           <div className="glass-card">
-            <h2 style={{ marginBottom: '1.5rem', textAlign: 'center' }}>
-              {authMode === 'login' ? 'Secure Login' : 'Create Account'}
-            </h2>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '1.25rem', gap: '0.6rem' }}>
+              <LifeLinkLogo size={64} />
+              <h2 style={{ margin: 0, textAlign: 'center' }}>
+                {authMode === 'login' ? 'Secure Login' : 'Create Account'}
+              </h2>
+            </div>
             <form onSubmit={handleAuth}>
               {authMode === 'register' && (
                 <>
@@ -3296,6 +3324,17 @@ export default function App() {
                       <input type="text" value={lon} onChange={e => setLon(e.target.value)} />
                     </div>
                   </div>
+                  {(role === 'DONOR' || role === 'Donor') && (
+                    <div className="form-group">
+                      <label>Referral Code (Optional)</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. NIH-A1B2C3"
+                        value={referralCodeInput}
+                        onChange={e => setReferralCodeInput(e.target.value.toUpperCase())}
+                      />
+                    </div>
+                  )}
                 </>
               )}
               <div className="form-group">
@@ -3393,8 +3432,8 @@ export default function App() {
           >
             ☰
           </button>
-          <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.4rem', fontWeight: 800, color: '#ff3e3e', cursor: 'pointer' }} onClick={() => setActiveTab('dashboard')}>
-            <span style={{ fontSize: '1.6rem' }}>❤️</span>
+          <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '1.4rem', fontWeight: 800, color: '#ff3e3e', cursor: 'pointer' }} onClick={() => setActiveTab('dashboard')}>
+            <LifeLinkLogo size={34} />
             <span style={{ color: '#ff3e3e' }}>LifeLink AI</span>
           </div>
         </div>
@@ -3513,7 +3552,7 @@ export default function App() {
           
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', padding: '0 0.5rem 1rem 0.5rem', borderBottom: '1px solid rgba(255,255,255,0.05)', marginBottom: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', justifyContent: isSidebarOpen ? 'flex-start' : 'center' }}>
-              <span style={{ fontSize: '1.4rem' }}>🩸</span>
+              <LifeLinkLogo size={30} />
               {isSidebarOpen && <span style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#ff3e3e' }}>LifeLink AI</span>}
             </div>
             {isSidebarOpen && <p style={{ margin: '0.3rem 0 0 0', fontSize: '0.75rem', color: '#9ca3af' }}>📍 {gpsAddress}</p>}
@@ -3646,8 +3685,10 @@ export default function App() {
                 flexWrap: 'wrap',
                 gap: '1.5rem'
               }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.4rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1.15rem', flexWrap: 'wrap' }}>
+                  <LifeLinkLogo size={64} />
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.4rem' }}>
                     <span style={{ 
                       background: isDonor ? '#15803d' : '#2563eb', 
                       color: '#fff', 
@@ -3671,6 +3712,7 @@ export default function App() {
                   <p style={{ fontSize: '1.1rem', margin: '0.5rem 0 0 0', opacity: 0.9 }}>
                     Connecting Blood, Saving Lives • Location: Hyderabad
                   </p>
+                  </div>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
@@ -3717,6 +3759,11 @@ export default function App() {
                     </div>
                   )}
 
+                  {isLoading && (
+                    <span style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', fontSize: '0.72rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: '999px' }}>
+                      Syncing LifeLink AI...
+                    </span>
+                  )}
                   <div style={{ 
                     background: '#fff', 
                     color: '#b91c1c', 
@@ -5955,180 +6002,30 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Digital Certificate Section */}
-              <div style={{ background: '#121620', border: '1px solid rgba(255,255,255,0.05)', padding: '2rem', borderRadius: '16px' }}>
-                <h3 style={{ fontSize: '1.4rem', color: '#fff', marginBottom: '1.25rem' }}>📜 Savior Virtual Wallet & QR Certificate</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '2rem', alignItems: 'center' }}>
-                  
-                  {/* Savior Flip Wallet Card */}
-                  <div className={`flip-container ${isWalletFlipped ? 'flipped' : ''}`} onClick={() => setIsWalletFlipped(!isWalletFlipped)} style={{ height: '360px', width: '100%', maxWidth: '300px' }}>
-                     <div className="flip-inner">
-                       <div className="flip-front" style={{ padding: '1.5rem' }}>
-                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                           <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#9ca3af' }}>SAVIOR CARD</span>
-                           <span style={{ color: '#ff3e3e', fontWeight: 800 }}>{user?.bloodGroup || 'O+'}</span>
-                         </div>
-                         <div style={{ margin: '1rem 0', textAlign: 'center' }}>
-                           <div style={{ fontSize: '2.5rem' }}>❤️</div>
-                           <h3 style={{ fontSize: '1.25rem', marginTop: '0.25rem', color: '#fff' }}>{user?.name || 'Savior'}</h3>
-                           <p style={{ color: '#00d2ff', fontSize: '0.8rem', fontWeight: 600 }}>Gold Savior</p>
-                         </div>
-                         <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '0.5rem' }}>
-                           <div>
-                             <span style={{ display: 'block', fontSize: '0.65rem', color: '#9ca3af' }}>POINTS</span>
-                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                               <strong style={{ fontSize: '1.25rem', color: '#00d2ff' }}>{points}</strong>
-                               <button 
-                                 className="btn-secondary" 
-                                 style={{ padding: '0.1rem 0.35rem', fontSize: '0.65rem', minWidth: 'auto', background: 'rgba(0, 210, 255, 0.12)', border: '1px solid rgba(0, 210, 255, 0.25)', height: 'auto', cursor: 'pointer' }}
-                                 onClick={(e) => {
-                                   e.stopPropagation();
-                                   handleAddDemoPoints();
-                                 }}
-                               >
-                                 +100
-                               </button>
-                             </div>
-                           </div>
-                           <div>
-                             <span style={{ display: 'block', fontSize: '0.65rem', color: '#9ca3af' }}>SAVED</span>
-                             <strong style={{ fontSize: '1.25rem', color: '#10b981' }}>{completedCount}</strong>
-                           </div>
-                         </div>
-                         <div className="wallet-badge-grid" style={{ marginTop: '0.5rem' }}>
-                           {badges.includes('First Savior') && <span className="wallet-badge-item">🏅</span>}
-                           {badges.includes('Bronze Life Saver') && <span className="wallet-badge-item">🥈</span>}
-                           {badges.includes('Silver Life Saver') && <span className="wallet-badge-item">🥇</span>}
-                         </div>
-                         <p style={{ textAlign: 'center', fontSize: '0.7rem', color: '#9ca3af', marginTop: '0.5rem' }}>Tap card to flip to QR ID</p>
-                       </div>
-                       
-                       <div className="flip-back">
-                         <h4 style={{ marginBottom: '0.5rem', color: '#fff', fontSize: '1rem' }}>Digital Donor QR ID</h4>
-                         <div style={{ background: '#fff', padding: '0.5rem', borderRadius: '8px' }}>
-                           <svg width="110" height="110" viewBox="0 0 29 29">
-                             <path d="M0 0h7v7H0zm1 1v5h5V1zm22-1h7v7h-7zm1 1v5h5V1zM0 22h7v7H0zm1 1v5h5v-5zm15-18h2v2h-2zm4-4h2v2h-2zm-2 2h2v2h-2zm6 2h2v2h-2zm-6 4h2v2h-2zm4 0h2v2h-2zm2-2h2v2h-2zm2 2h2v2h-2zm-12 8h2v2h-2zm2-2h2v2h-2zm-2 4h2v2h-2zm4-2h2v2h-2zm4-2h2v2h-2zm-2 2h2v2h-2zm6 0h2v2h-2zm-4 4h2v2h-2zm4 0h2v2h-2zm-8 2h2v2h-2zm2-2h2v2h-2zm-2 4h2v2h-2zm4-2h2v2h-2z" fill="#000"/>
-                           </svg>
-                         </div>
-                         <p style={{ marginTop: '0.75rem', fontSize: '0.75rem', color: '#9ca3af' }}>Scan at the donation center.</p>
-                         <button className="btn-secondary" style={{ marginTop: '0.75rem', padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}>Flip Card</button>
-                       </div>
-                     </div>
-                  </div>
-
-                  {/* Vouchers and Honor board */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                      <div style={{ padding: '1rem', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '8px', background: 'rgba(0,0,0,0.15)' }}>
-                        <strong>🎁 Full Wellness Checkup</strong>
-                        <p style={{ fontSize: '0.8rem', color: '#9ca3af', margin: '0.25rem 0' }}>Comprehensive clinical package</p>
-                        <button className="btn-primary" onClick={() => handleRedeemVoucher('Free Health Checkup', 200)} style={{ fontSize: '0.8rem', padding: '0.3rem 0.75rem', marginTop: '0.5rem' }}>Redeem 200 pts</button>
-                      </div>
-                      <div style={{ padding: '1rem', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '8px', background: 'rgba(0,0,0,0.15)' }}>
-                        <strong>☕ Breakfast Coffee</strong>
-                        <p style={{ fontSize: '0.8rem', color: '#9ca3af', margin: '0.25rem 0' }}>Complimentary drink at bakeries</p>
-                        <button className="btn-primary" onClick={() => handleRedeemVoucher('Free Coffee Reward', 80)} style={{ fontSize: '0.8rem', padding: '0.3rem 0.75rem', marginTop: '0.5rem' }}>Redeem 80 pts</button>
-                      </div>
-                    </div>
-                    
-                    <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '1rem' }}>
-                      <h4 style={{ marginBottom: '0.5rem', color: '#fff', fontSize: '1.1rem' }}>Savings Honor Board</h4>
-                      {leaderboard.map((ld, i) => (
-                        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.4rem 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: '0.9rem' }}>
-                          <span>{i + 1}. <strong>{ld.name}</strong> ({ld.bloodGroup})</span>
-                          <span style={{ color: '#00d2ff', fontWeight: 600 }}>{ld.rewardsPoints} pts</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-
-              {/* Donor Achievements Section */}
-              <div style={{ background: '#121620', border: '1px solid rgba(255,255,255,0.05)', padding: '2rem', borderRadius: '16px' }}>
-                <h3 style={{ fontSize: '1.4rem', color: '#fff', marginBottom: '1rem' }}>🏆 Donor Achievements</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1rem' }}>
-                  {(achievements.length > 0 ? achievements : [
-                    { id: 'first', title: 'First Savior', description: 'Complete 1 verified donation', icon: '🏅', unlocked: completedCount >= 1, progress: Math.min(completedCount, 1), target: 1 },
-                    { id: 'bronze', title: 'Bronze Life Saver', description: 'Complete 3 verified donations', icon: '🥉', unlocked: completedCount >= 3, progress: Math.min(completedCount, 3), target: 3 },
-                    { id: 'silver', title: 'Silver Life Saver', description: 'Complete 5 verified donations', icon: '🥈', unlocked: completedCount >= 5, progress: Math.min(completedCount, 5), target: 5 },
-                    { id: 'hero', title: 'Hero Donor', description: 'Complete 10 verified donations', icon: '🥇', unlocked: completedCount >= 10, progress: Math.min(completedCount, 10), target: 10 }
-                  ]).map(ach => (
-                    <div key={ach.id} style={{
-                      background: '#0a0c10',
-                      border: ach.unlocked ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(255,255,255,0.06)',
-                      borderRadius: '12px',
-                      padding: '1rem',
-                      opacity: ach.unlocked ? 1 : 0.7
-                    }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '1.5rem' }}>{ach.icon}</span>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 'bold', color: ach.unlocked ? '#10b981' : '#9ca3af' }}>
-                          {ach.unlocked ? 'UNLOCKED' : `${ach.progress}/${ach.target}`}
-                        </span>
-                      </div>
-                      <h4 style={{ margin: '0.5rem 0 0.2rem 0', color: '#fff', fontSize: '1rem' }}>{ach.title}</h4>
-                      <p style={{ margin: 0, fontSize: '0.78rem', color: '#9ca3af' }}>{ach.description}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Digital Donation Certificates & History */}
-              <div style={{ background: '#121620', border: '1px solid rgba(255,255,255,0.05)', padding: '2rem', borderRadius: '16px' }}>
-                <h3 style={{ fontSize: '1.4rem', color: '#fff', marginBottom: '1rem' }}>📜 Digital Donation Certificates ({certificates.length})</h3>
-                {certificates.length === 0 ? (
-                  <p style={{ color: '#9ca3af', fontSize: '0.9rem' }}>Digital certificates will appear here automatically once a patient confirms your completed blood donation.</p>
-                ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
-                    {certificates.map(cert => (
-                      <div key={cert.id} style={{ background: '#0a0c10', border: '1px solid rgba(0, 210, 255, 0.3)', borderRadius: '12px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ color: '#00d2ff', fontWeight: 'bold', fontSize: '0.8rem' }}>{cert.certificateId}</span>
-                          <span style={{ background: '#b91c1c', color: '#fff', padding: '0.15rem 0.5rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 'bold' }}>{cert.bloodGroup}</span>
-                        </div>
-                        <strong style={{ color: '#fff', fontSize: '1.05rem' }}>{cert.hospitalName}</strong>
-                        <span style={{ color: '#9ca3af', fontSize: '0.82rem' }}>{cert.donationType} • {cert.units} unit(s) • {new Date(cert.donationDate).toLocaleDateString()}</span>
-                        <button
-                          onClick={() => setSelectedCertificate(cert)}
-                          style={{ marginTop: '0.4rem', background: '#2563eb', color: '#fff', border: 'none', padding: '0.5rem', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 'bold', cursor: 'pointer' }}
-                        >
-                          View Digital Certificate
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <h4 style={{ fontSize: '1.15rem', color: '#fff', margin: '1.75rem 0 0.75rem 0' }}>Donation History ({donationHistory.length})</h4>
-                {donationHistory.length === 0 ? (
-                  <p style={{ color: '#9ca3af', fontSize: '0.9rem', margin: 0 }}>No donations recorded yet.</p>
-                ) : (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Hospital</th>
-                        <th>Blood Group</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {donationHistory.map(don => (
-                        <tr key={don._id}>
-                          <td>{new Date(don.donationDate).toLocaleDateString()}</td>
-                          <td>{don.hospitalName || don.hospital?.name || 'Authorized Hospital'}</td>
-                          <td style={{ color: '#ff3e3e', fontWeight: 'bold' }}>{don.bloodGroup}</td>
-                          <td>{don.donationType || 'Whole Blood'}</td>
-                          <td>{don.status}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
+              {/* Real-Time Savior Wallet, Progress, Transactions, Badges & Certificates */}
+              <SaviorWalletSection
+                user={user}
+                points={points}
+                rewardLevel={rewardLevel}
+                levelProgress={levelProgress}
+                completedCount={completedCount}
+                livesHelped={livesHelped}
+                referralCode={referralCode}
+                badges={badges}
+                achievements={achievements}
+                transactions={rewardTransactions}
+                certificates={certificates}
+                claimedRewards={claimedRewards}
+                donationHistory={donationHistory}
+                leaderboard={leaderboard}
+                rewardConfig={rewardConfig}
+                rewardCatalog={rewardCatalog}
+                eligibilityInfo={eligibilityInfo}
+                isWalletFlipped={isWalletFlipped}
+                setIsWalletFlipped={setIsWalletFlipped}
+                onRedeemVoucher={handleRedeemVoucher}
+                onSelectCertificate={(cert) => setSelectedCertificate(cert)}
+              />
 
             </div>
           )}
@@ -7073,9 +6970,12 @@ export default function App() {
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)', zIndex: 999999, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem' }}>
           <div style={{ background: '#121620', border: '2px solid #00d2ff', borderRadius: '20px', maxWidth: '560px', width: '100%', padding: '2.25rem', boxShadow: '0 25px 60px rgba(0, 210, 255, 0.25)', color: '#fff' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: '#00d2ff', fontWeight: 800, letterSpacing: '1px' }}>LIFELINK AI VERIFIED CREDENTIAL</span>
-                <h3 style={{ margin: '0.2rem 0 0 0', fontSize: '1.4rem', color: '#fff' }}>📜 Digital Blood Donation Certificate</h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <LifeLinkLogo size={42} />
+                <div>
+                  <span style={{ fontSize: '0.75rem', color: '#00d2ff', fontWeight: 800, letterSpacing: '1px' }}>LIFELINK AI VERIFIED CREDENTIAL</span>
+                  <h3 style={{ margin: '0.2rem 0 0 0', fontSize: '1.35rem', color: '#fff' }}>📜 Appreciation Certificate</h3>
+                </div>
               </div>
               <button onClick={() => setSelectedCertificate(null)} style={{ background: 'transparent', border: 'none', color: '#9ca3af', fontSize: '1.5rem', cursor: 'pointer' }}>✕</button>
             </div>
@@ -7109,7 +7009,10 @@ export default function App() {
               )}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem', flexWrap: 'wrap' }}>
+              <button onClick={() => downloadAppreciationCertificate(selectedCertificate)} style={{ background: '#10b981', color: '#042f2e', border: 'none', padding: '0.55rem 1.15rem', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>
+                ⬇️ Download Certificate PNG
+              </button>
               <button onClick={() => window.print()} style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '0.55rem 1.15rem', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>
                 🖨️ Print Certificate
               </button>

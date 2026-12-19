@@ -19,6 +19,7 @@ const {
 const { DONOR_DB_ROLES, isDonorRole } = require('../utils/roles');
 const { createRateLimiter, safeLog } = require('../middleware/security');
 const { isEmailDeliveryConfigured, sendDonationConfirmationOtpEmail } = require('../services/emailService');
+const { awardActivityPoints, getRewardConfig } = require('../services/rewardsEngine');
 
 const CONFIRMATION_OTP_EXPIRES_MINUTES = 5;
 const CONFIRMATION_OTP_MAX_ATTEMPTS = 3;
@@ -176,6 +177,11 @@ async function finalizeDonorDonation({
     ? (requesterId || donor._id)
     : (hospitalUser?._id || mergedVerification.staffVerifiedBy || requesterId || donor._id);
 
+  const rewardCfg = await getRewardConfig();
+  const baseDonationPts = Number(rewardCfg.pointValues.VERIFIED_DONATION ?? 100);
+  const isEmergencyReq = requestDoc && ['Critical', 'High'].includes(requestDoc.urgency);
+  const emergencyPts = isEmergencyReq ? Number(rewardCfg.pointValues.EMERGENCY_REQUEST_HELP ?? 50) : 0;
+
   const donation = new Donation({
     donor: donor._id,
     requester: requesterId,
@@ -196,13 +202,12 @@ async function finalizeDonorDonation({
     certificateIssued: true,
     certificateId,
     nextEligibleDate,
-    pointsAwarded: 100
+    pointsAwarded: baseDonationPts + emergencyPts
   });
 
   await donation.save();
 
-  // Update donor stats, cooldown, availability, release active request commitment, and update achievements
-  donor.rewardsPoints = (donor.rewardsPoints || 0) + 100;
+  // Update donor cooldown, availability, release active request commitment BEFORE atomic Savior Points award
   const completedDocs = await Donation.find({ donor: donor._id, status: { $in: CONFIRMED_DONATION_STATUSES } })
     .populate('request', 'urgency')
     .lean();
@@ -222,6 +227,37 @@ async function finalizeDonorDonation({
   const { badges } = buildDonorAchievements(donor, completedDocs);
   donor.badges = badges;
   await donor.save();
+
+  // Atomically award verified donation points (+100 default) & emergency request help points (+50 default)
+  await awardActivityPoints({
+    userId: donor._id,
+    activityType: 'VERIFIED_DONATION',
+    referenceKey: `DONATION:${donation._id}`,
+    title: 'Completed Verified Blood Donation',
+    description: `${cleanType} donation (${donation.bloodGroup}) at ${verifierLabel}`,
+    livesHelpedIncrement: cleanUnits,
+    verifiedBy: mergedVerification.staffVerifiedBy || hospitalUser?._id || requesterId,
+    metadata: { donationId: donation._id, certificateId, bloodGroup: donation.bloodGroup },
+    io,
+    sendNotification: false
+  });
+
+  if (isEmergencyReq) {
+    await awardActivityPoints({
+      userId: donor._id,
+      activityType: 'EMERGENCY_REQUEST_HELP',
+      referenceKey: `EMERGENCY:${requestDoc._id}:${donor._id}`,
+      title: `Helped ${requestDoc.urgency} Emergency Blood Request`,
+      description: `Fulfilled emergency request for ${requestDoc.hospitalName || verifierLabel}`,
+      verifiedBy: mergedVerification.staffVerifiedBy || hospitalUser?._id || requesterId,
+      metadata: { requestId: requestDoc._id, urgency: requestDoc.urgency },
+      io,
+      sendNotification: false
+    });
+  }
+
+  const refreshedDonor = await User.findById(donor._id).select('rewardsPoints rewardLevel livesHelped completedDonations badges');
+  const totalEarnedHere = baseDonationPts + emergencyPts;
 
   // Optionally update hospital inventory (e.g., voluntary blood bank donation adds stock)
   let updatedInventory = null;
@@ -246,8 +282,8 @@ async function finalizeDonorDonation({
     type: 'DONATION_CONFIRMED',
     title: isPatientConfirmedFlow ? 'Donation Status: Patient Confirmed' : 'Donation Verified & Completed',
     message: isPatientConfirmedFlow
-      ? `The patient confirmed receiving your ${cleanType} donation (${donation.bloodGroup}, ${cleanUnits} unit) at ${verifierLabel}. Status: Patient Confirmed (+100 points).`
-      : `${verifierLabel} verified your ${cleanType} donation (${donation.bloodGroup}, ${cleanUnits} unit). Certificate ${certificateId} issued and +100 points awarded!`
+      ? `The patient confirmed receiving your ${cleanType} donation (${donation.bloodGroup}, ${cleanUnits} unit) at ${verifierLabel}. Status: Patient Confirmed (+${totalEarnedHere} points, level: ${refreshedDonor?.rewardLevel || donor.rewardLevel}).`
+      : `${verifierLabel} verified your ${cleanType} donation (${donation.bloodGroup}, ${cleanUnits} unit). Certificate ${certificateId} issued and +${totalEarnedHere} points awarded!`
   });
   await confirmedNotif.save();
 

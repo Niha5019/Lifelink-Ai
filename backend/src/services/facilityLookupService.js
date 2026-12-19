@@ -192,7 +192,7 @@ out center tags 80;
           Accept: 'application/json',
         },
         body: `data=${encodeURIComponent(overpassQuery)}`,
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(6500),
       });
 
       if (response.status === 429) {
@@ -766,21 +766,23 @@ async function findNearbyFacilities({
           }
         }
 
-        // 2. Nominatim enriches street/area/city/PIN addresses and text search
-        const terms = cleanSearch
-          ? [`${cleanSearch} hospital`, `${cleanSearch} blood bank`, `${cleanSearch} blood donation`]
-          : ['blood bank', 'hospital'];
+        // 2. Nominatim enriches addresses & fills results when Overpass returned fewer than 5 centers or during search
+        if (cleanSearch || combined.length < 5) {
+          const terms = cleanSearch
+            ? [`${cleanSearch} hospital`, `${cleanSearch} blood bank`, `${cleanSearch} blood donation`]
+            : ['blood bank', 'hospital'];
 
-        for (let idx = 0; idx < terms.length; idx += 1) {
-          if (idx > 0) {
-            await new Promise((resolve) => setTimeout(resolve, 1050));
-          }
-          try {
-            const batch = await fetchNominatimTerm(terms[idx], lat, lon, clampedRadius, 25);
-            anySuccess = true;
-            combined.push(...batch);
-          } catch (err) {
-            lastErr = err;
+          for (let idx = 0; idx < terms.length; idx += 1) {
+            if (idx > 0) {
+              await new Promise((resolve) => setTimeout(resolve, 1050));
+            }
+            try {
+              const batch = await fetchNominatimTerm(terms[idx], lat, lon, clampedRadius, 25);
+              anySuccess = true;
+              combined.push(...batch);
+            } catch (err) {
+              lastErr = err;
+            }
           }
         }
 

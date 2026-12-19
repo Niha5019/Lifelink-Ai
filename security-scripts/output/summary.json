@@ -1,0 +1,10 @@
+{
+  "counts": {
+    "Critical": 4,
+    "High": 6,
+    "Medium": 6,
+    "Low": 4
+  },
+  "total": 20,
+  "score": 14
+}

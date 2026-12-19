@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { LifeLinkLogo } from '../common/LifeLinkLogo';
 
 export function ForgotPasswordModal({ apiBase, onClose }) {
   const [email, setEmail] = useState('');
@@ -49,11 +50,14 @@ export function ForgotPasswordModal({ apiBase, onClose }) {
     <div className="ll-modal-backdrop" role="dialog" aria-modal="true" aria-label="Forgot Password">
       <div className="ll-modal-card" style={{ maxWidth: '480px' }}>
         <div className="ll-modal-header">
-          <div>
-            <h3 style={{ margin: 0, color: '#fff', fontSize: '1.25rem' }}>🔐 Forgot Password</h3>
-            <p style={{ margin: '0.25rem 0 0 0', color: '#9ca3af', fontSize: '0.86rem' }}>
-              Enter your registered email address to receive a secure, single-use reset link.
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <LifeLinkLogo size={40} />
+            <div>
+              <h3 style={{ margin: 0, color: '#fff', fontSize: '1.25rem' }}>Forgot Password</h3>
+              <p style={{ margin: '0.25rem 0 0 0', color: '#9ca3af', fontSize: '0.86rem' }}>
+                Enter your registered email address for your LifeLink AI account to receive a reset link.
+              </p>
+            </div>
           </div>
           <button type="button" className="ll-icon-close" onClick={onClose} aria-label="Close">
             ✕
@@ -199,8 +203,9 @@ export function ResetPasswordScreen({ apiBase, resetToken, onBackToLogin }) {
   return (
     <div className="app-container">
       <header>
-        <div className="logo" style={{ cursor: 'pointer' }} onClick={onBackToLogin}>
-          🩸 LifeLink AI
+        <div className="logo" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.55rem' }} onClick={onBackToLogin}>
+          <LifeLinkLogo size={34} />
+          <span>LifeLink AI</span>
         </div>
         <div className="nav-links">
           <button className="btn-secondary" onClick={onBackToLogin} style={{ padding: '0.45rem 1rem' }}>

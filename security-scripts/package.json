@@ -1,0 +1,15 @@
+{
+  "name": "lifelink-security-assessment",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Portable DevSecOps discovery, SAST, non-destructive DAST posture check, and Excel/Markdown report generator.",
+  "scripts": {
+    "discover": "node discover-backend.js",
+    "sast": "node sast-and-secrets-check.js",
+    "dast": "node dast-posture-check.js",
+    "report": "node generate-reports.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "lifelink-ai-load-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Baseline load testing suite (100 VUs x 60s) for LifeLink AI backend API",
+  "scripts": {
+    "test": "node baseline-load-test.js",
+    "load-test": "node baseline-load-test.js --vus 100 --duration 60"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

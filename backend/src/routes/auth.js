@@ -32,6 +32,11 @@ const {
   isRequesterRole,
   getRoleDisplayLabel
 } = require('../utils/roles');
+const {
+  ensureUserReferralCode,
+  checkAndAwardProfileCompletion,
+  awardReferralIfEligible
+} = require('../services/rewardsEngine');
 
 const VALID_BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -122,6 +127,9 @@ function serializeUser(user, eligibility = null) {
     locationUpdatedAt: user.locationUpdatedAt || null,
     locationConsent: Boolean(user.locationConsent),
     rewardsPoints: user.rewardsPoints,
+    rewardLevel: user.rewardLevel || 'Bronze Savior',
+    livesHelped: user.livesHelped || 0,
+    referralCode: user.referralCode || '',
     isAvailable: user.isAvailable,
     lastDonationDate: user.lastDonationDate,
     lastDonationType: user.lastDonationType || 'Whole Blood',
@@ -232,14 +240,20 @@ router.post('/register', async (req, res) => {
     });
 
     await user.save();
+    await ensureUserReferralCode(user);
     await syncDonorProfile(user);
 
-    const eligibility = isRegisteringDonor ? await evaluateDonorEligibility(user) : null;
+    const io = req.app.get('socketio');
+    await awardReferralIfEligible(user, req.body?.referralCode, io);
+    await checkAndAwardProfileCompletion(user, io);
+
+    const freshUser = await User.findById(user._id).select('-password');
+    const eligibility = isRegisteringDonor ? await evaluateDonorEligibility(freshUser || user) : null;
 
     res.status(201).json({
       success: true,
       token: generateToken(user._id),
-      user: serializeUser(user, eligibility)
+      user: serializeUser(freshUser || user, eligibility)
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -421,8 +435,11 @@ router.put('/profile', protect, async (req, res) => {
       }
       user.age = ageNum;
     }
-    if (rewardsPoints !== undefined && ['Hospital', 'BloodBank', 'Admin'].includes(req.user.role)) {
-      user.rewardsPoints = rewardsPoints;
+    if (rewardsPoints !== undefined) {
+      return res.status(403).json({
+        success: false,
+        message: 'Manual points updates are not permitted. Points are awarded automatically for verified activities.'
+      });
     }
     if (role !== undefined && role !== '') {
       const normalizedIncomingRole = normalizeRole(role);
@@ -472,13 +489,18 @@ router.put('/profile', protect, async (req, res) => {
     }
 
     await user.save();
+    await ensureUserReferralCode(user);
     await syncDonorProfile(user);
 
-    const eligibility = isDonorRole(user.role) ? await evaluateDonorEligibility(user) : null;
-    const serialized = serializeUser(user, eligibility);
-
     const io = req.app.get('socketio');
-    if (io && isDonorRole(user.role)) {
+    await checkAndAwardProfileCompletion(user, io);
+    const freshUser = await User.findById(user._id).select('-password');
+    const activeUser = freshUser || user;
+
+    const eligibility = isDonorRole(activeUser.role) ? await evaluateDonorEligibility(activeUser) : null;
+    const serialized = serializeUser(activeUser, eligibility);
+
+    if (io && isDonorRole(activeUser.role)) {
       io.emit('donor_availability_updated', {
         donorId: user._id,
         name: user.name,

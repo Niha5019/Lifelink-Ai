@@ -1,0 +1,195 @@
+{
+  "executed": true,
+  "checkedAt": "2026-12-17T17:05:17.185Z",
+  "baseUrl": "http://127.0.0.1:5055",
+  "totalChecks": 23,
+  "passedChecks": 21,
+  "failedOrFlaggedChecks": 2,
+  "checks": [
+    {
+      "name": "API Health & Status Endpoint",
+      "method": "GET",
+      "path": "/api/status",
+      "status": 200,
+      "passed": true,
+      "detail": "Returned HTTP 200; CORS mode / email status flags exposed without secrets."
+    },
+    {
+      "name": "Security Header: x-content-type-options",
+      "method": "GET",
+      "path": "/api/status",
+      "status": 200,
+      "passed": true,
+      "detail": "x-content-type-options: nosniff"
+    },
+    {
+      "name": "Security Header: x-frame-options",
+      "method": "GET",
+      "path": "/api/status",
+      "status": 200,
+      "passed": true,
+      "detail": "x-frame-options: DENY"
+    },
+    {
+      "name": "Security Header: referrer-policy",
+      "method": "GET",
+      "path": "/api/status",
+      "status": 200,
+      "passed": true,
+      "detail": "referrer-policy: strict-origin-when-cross-origin"
+    },
+    {
+      "name": "Security Header: permissions-policy",
+      "method": "GET",
+      "path": "/api/status",
+      "status": 200,
+      "passed": true,
+      "detail": "permissions-policy: geolocation=(self)"
+    },
+    {
+      "name": "Security Header: content-security-policy",
+      "method": "GET",
+      "path": "/api/status",
+      "status": 200,
+      "passed": false,
+      "detail": "Missing content-security-policy header"
+    },
+    {
+      "name": "Framework Fingerprinting Header (X-Powered-By disabled)",
+      "method": "GET",
+      "path": "/api/status",
+      "status": 200,
+      "passed": true,
+      "detail": "X-Powered-By header suppressed"
+    },
+    {
+      "name": "Rate Limiting Headers Present",
+      "method": "GET",
+      "path": "/api/status",
+      "status": 200,
+      "passed": true,
+      "detail": "X-RateLimit-Limit=300, X-RateLimit-Remaining=293"
+    },
+    {
+      "name": "Auth Required (No Token): /api/auth/me",
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "passed": true,
+      "detail": "Properly blocked with HTTP 401"
+    },
+    {
+      "name": "Auth Required (No Token): /api/auth/donors",
+      "method": "GET",
+      "path": "/api/auth/donors",
+      "status": 401,
+      "passed": true,
+      "detail": "Properly blocked with HTTP 401"
+    },
+    {
+      "name": "Auth Required (No Token): /api/requests/my",
+      "method": "GET",
+      "path": "/api/requests/my",
+      "status": 401,
+      "passed": true,
+      "detail": "Properly blocked with HTTP 401"
+    },
+    {
+      "name": "Auth Required (No Token): /api/requests/active",
+      "method": "GET",
+      "path": "/api/requests/active",
+      "status": 401,
+      "passed": true,
+      "detail": "Properly blocked with HTTP 401"
+    },
+    {
+      "name": "Auth Required (No Token): /api/requests/000000000000000000000001",
+      "method": "GET",
+      "path": "/api/requests/000000000000000000000001",
+      "status": 401,
+      "passed": true,
+      "detail": "Properly blocked with HTTP 401"
+    },
+    {
+      "name": "Auth Required (No Token): /api/donations/history",
+      "method": "GET",
+      "path": "/api/donations/history",
+      "status": 401,
+      "passed": true,
+      "detail": "Properly blocked with HTTP 401"
+    },
+    {
+      "name": "Auth Required (No Token): /api/inventory/all",
+      "method": "GET",
+      "path": "/api/inventory/all",
+      "status": 401,
+      "passed": true,
+      "detail": "Properly blocked with HTTP 401"
+    },
+    {
+      "name": "Auth Required (No Token): /api/notifications",
+      "method": "GET",
+      "path": "/api/notifications",
+      "status": 401,
+      "passed": true,
+      "detail": "Properly blocked with HTTP 401"
+    },
+    {
+      "name": "Auth Required (No Token): /api/rewards/my",
+      "method": "GET",
+      "path": "/api/rewards/my",
+      "status": 401,
+      "passed": true,
+      "detail": "Properly blocked with HTTP 401"
+    },
+    {
+      "name": "Auth Required (No Token): /api/ai/conversations",
+      "method": "GET",
+      "path": "/api/ai/conversations",
+      "status": 401,
+      "passed": true,
+      "detail": "Properly blocked with HTTP 401"
+    },
+    {
+      "name": "Invalid JWT Rejection & Error Hygiene",
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "passed": true,
+      "detail": "HTTP 401 | body=\"{\"success\":false,\"message\":\"Not authorized, invalid or expired session\"}\""
+    },
+    {
+      "name": "Password Reset Token Validation Hygiene",
+      "method": "GET",
+      "path": "/api/auth/reset-password/validate",
+      "status": 400,
+      "passed": true,
+      "detail": "HTTP 400 | valid=false"
+    },
+    {
+      "name": "CORS Untrusted Origin Rejection",
+      "method": "OPTIONS",
+      "path": "/api/status",
+      "status": 403,
+      "passed": true,
+      "detail": "HTTP 403 | Access-Control-Allow-Origin=\"(none)\""
+    },
+    {
+      "name": "Public Stats Endpoint Exposure Review",
+      "method": "GET",
+      "path": "/api/requests/stats",
+      "status": 200,
+      "passed": true,
+      "detail": "HTTP 200 | Exposes aggregate counts: totalDonors, totalPatients, totalRequests, activeRequests, completedRequests, totalHospitals"
+    },
+    {
+      "name": "Preflight Check on Unauthenticated Simulation Route (Non-Destructive)",
+      "method": "OPTIONS",
+      "path": "/api/requests/simulate",
+      "status": 204,
+      "passed": false,
+      "detail": "OPTIONS HTTP 204; SAST confirms POST /api/requests/simulate lacks auth middleware (skipped live POST to keep check non-destructive)."
+    }
+  ],
+  "findings": []
+}

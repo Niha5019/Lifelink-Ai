@@ -2,15 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <title>LifeLink AI - Unified Blood Management Platform</title>
+    <title>LifeLink AI</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffffff;color:#0f172a;font-family:'Plus Jakarta Sans',sans-serif;gap:14px;">
+        <img src="/lifelink-logo.png" alt="LifeLink AI" style="width:110px;height:110px;object-fit:contain;background:#ffffff;" />
+        <strong style="font-size:1.35rem;letter-spacing:-0.01em;">LifeLink AI</strong>
+        <span style="font-size:0.9rem;color:#64748b;">Loading LifeLink AI...</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

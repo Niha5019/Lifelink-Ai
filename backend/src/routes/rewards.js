@@ -1,19 +1,31 @@
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const User = require('../models/User');
 const Facility = require('../models/Facility');
 const Reward = require('../models/Reward');
+const RewardConfig = require('../models/RewardConfig');
+const PointsTransaction = require('../models/PointsTransaction');
 const Donation = require('../models/Donation');
 const Notification = require('../models/Notification');
-const { protect } = require('../middleware/auth');
+const { protect, authorize } = require('../middleware/auth');
 const {
+  CONFIRMED_DONATION_STATUSES,
   evaluateDonorEligibility,
   autoSyncDonorEligibility,
   buildDonorAchievements,
   calculateNextEligibleDate,
   getCooldownDays
 } = require('../utils/donorEligibility');
-const { finalizeDonorDonation } = require('./donations');
+const {
+  REWARD_CATALOG,
+  getRewardConfig,
+  computeRewardLevel,
+  ensureUserReferralCode,
+  mergeLevelBadge,
+  emitRewardsUpdate,
+  awardActivityPoints
+} = require('../services/rewardsEngine');
 const { findNearbyFacilities, calculateFacilityRoute, reverseGeocodeArea, isValidCoordPair } = require('../services/facilityLookupService');
 const { DONOR_DB_ROLES, isDonorRole } = require('../utils/roles');
 
@@ -22,27 +34,94 @@ const { DONOR_DB_ROLES, isDonorRole } = require('../utils/roles');
 // @access  Private
 router.get('/leaderboard', protect, async (req, res) => {
   try {
+    const config = await getRewardConfig();
     const leaders = await User.find({ role: { $in: DONOR_DB_ROLES } })
-      .select('name bloodGroup completedDonations rewardsPoints badges')
+      .select('name bloodGroup completedDonations livesHelped rewardsPoints rewardLevel badges')
       .sort({ rewardsPoints: -1 })
-      .limit(10);
+      .limit(10)
+      .lean();
 
-    res.json({ success: true, leaders });
+    const normalized = leaders.map((l) => ({
+      ...l,
+      rewardLevel: computeRewardLevel(l.rewardsPoints, config.levelThresholds).currentLevel
+    }));
+
+    res.json({ success: true, leaders: normalized });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'Server error loading leaderboard' });
   }
 });
 
+// @route   GET /api/rewards/config
+// @desc    Get admin-configurable Savior Points and level thresholds
+// @access  Private
+router.get('/config', protect, async (req, res) => {
+  try {
+    const config = await getRewardConfig();
+    res.json({ success: true, config, catalog: REWARD_CATALOG });
+  } catch (error) {
+    console.error('Load reward config error:', error);
+    res.status(500).json({ success: false, message: 'Server error loading reward configuration' });
+  }
+});
+
+// @route   PUT /api/rewards/config
+// @desc    Admin update of configurable Savior Point values & reward level thresholds
+// @access  Private (Admin / Hospital / BloodBank)
+router.put('/config', protect, authorize('Hospital', 'BloodBank', 'Admin'), async (req, res) => {
+  try {
+    const { pointValues = {}, levelThresholds = {} } = req.body || {};
+    const current = await getRewardConfig();
+    const nextPointValues = { ...current.pointValues };
+    const allowedKeys = Object.keys(current.pointValues);
+
+    for (const k of allowedKeys) {
+      if (pointValues[k] !== undefined) {
+        const val = Number(pointValues[k]);
+        if (!Number.isFinite(val) || val < 0 || val > 10000) {
+          return res.status(400).json({ success: false, message: `Invalid point value for ${k}` });
+        }
+        nextPointValues[k] = Math.round(val);
+      }
+    }
+
+    const nextThresholds = { ...current.levelThresholds };
+    if (levelThresholds.silverMin !== undefined) nextThresholds.silverMin = Math.max(1, Math.round(Number(levelThresholds.silverMin)));
+    if (levelThresholds.goldMin !== undefined) nextThresholds.goldMin = Math.max(nextThresholds.silverMin + 1, Math.round(Number(levelThresholds.goldMin)));
+
+    const saved = await RewardConfig.findOneAndUpdate(
+      { key: 'default' },
+      {
+        $set: {
+          pointValues: nextPointValues,
+          levelThresholds: nextThresholds,
+          updatedBy: req.user._id,
+          updatedAt: new Date()
+        }
+      },
+      { upsert: true, new: true }
+    );
+
+    res.json({ success: true, message: 'Reward point configuration updated', config: saved });
+  } catch (error) {
+    console.error('Update reward config error:', error);
+    res.status(500).json({ success: false, message: 'Server error updating reward configuration' });
+  }
+});
+
 // @route   GET /api/rewards/my
-// @desc    Get user rewards points, claimed rewards, and completed donations count
+// @desc    Get user Savior Points, dynamic reward level, lives helped, transactions, certificates, and achievements
 // @access  Private
 router.get('/my', protect, async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('-password');
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
+    const referralCode = await ensureUserReferralCode(user);
+    const config = await getRewardConfig();
     const io = req.app.get('socketio');
+
     let eligibility = null;
     if (isDonorRole(user.role)) {
       eligibility = await autoSyncDonorEligibility(user, io);
@@ -51,21 +130,60 @@ router.get('/my', protect, async (req, res) => {
     }
 
     const claimed = await Reward.find({ user: req.user.id }).sort({ claimedAt: -1 });
+    const transactions = await PointsTransaction.find({ user: req.user.id })
+      .sort({ createdAt: -1 })
+      .limit(25)
+      .lean();
+
     const history = await Donation.find({ donor: req.user.id })
       .populate('hospital', 'name address phone')
       .populate('confirmedBy', 'name role')
       .populate('request', 'patientName urgency')
       .sort({ donationDate: -1 });
 
-    const completedDocs = history.filter((d) => d.status === 'Completed');
-    const { badges, achievements } = buildDonorAchievements(user, completedDocs);
+    const completedDocs = history.filter((d) => CONFIRMED_DONATION_STATUSES.includes(d.status));
+    const levelProgress = computeRewardLevel(user.rewardsPoints, config.levelThresholds);
+
+    const { badges: rawBadges, achievements } = buildDonorAchievements(user, completedDocs);
+    const badges = mergeLevelBadge(rawBadges, levelProgress.currentLevel);
+
+    if (user.rewardLevel !== levelProgress.currentLevel) {
+      user.rewardLevel = levelProgress.currentLevel;
+      user.badges = badges;
+      await user.save();
+    }
+
+    const livesHelped = Math.max(
+      Number(user.livesHelped || 0),
+      completedDocs.reduce((sum, d) => sum + Math.max(1, Number(d.units || 1)), 0)
+    );
+
+    const certificates = completedDocs.map((d) => ({
+      id: d._id,
+      certificateId: d.certificateId || `LLAI-CERT-${d._id.toString().slice(-6).toUpperCase()}`,
+      donorName: user.name,
+      bloodGroup: d.bloodGroup,
+      donationType: d.donationType || 'Whole Blood',
+      units: d.units || 1,
+      hospitalName: d.hospitalName || d.hospital?.name || 'Authorized Blood Centre',
+      donationDate: d.donationDate || d.confirmedAt || d.createdAt,
+      confirmedAt: d.confirmedAt || d.donationDate
+    }));
 
     res.json({
       success: true,
-      points: user.rewardsPoints,
-      completedCount: user.completedDonations,
+      points: user.rewardsPoints || 0,
+      rewardLevel: levelProgress.currentLevel,
+      levelProgress,
+      completedCount: user.completedDonations || completedDocs.length,
+      livesHelped,
+      referralCode,
       badges,
       achievements,
+      transactions,
+      certificates,
+      rewardConfig: config,
+      rewardCatalog: REWARD_CATALOG,
       lastDonationDate: user.lastDonationDate,
       nextEligibleDate: user.nextEligibleDate || eligibility?.nextEligibleDate || null,
       gender: user.gender || '',
@@ -82,47 +200,81 @@ router.get('/my', protect, async (req, res) => {
 });
 
 // @route   POST /api/rewards/claim
-// @desc    Claim / Redeem points for reward vouchers
+// @desc    Claim / Redeem points for reward vouchers (atomic backend-validated deduction)
 // @access  Private
 router.post('/claim', protect, async (req, res) => {
-  const { rewardTitle, pointsCost } = req.body;
+  const { rewardId, rewardTitle, pointsCost } = req.body || {};
 
-  if (!rewardTitle || !pointsCost) {
-    return res.status(400).json({ success: false, message: 'Reward title and points cost are required' });
+  // Match catalog item when supplied; enforce strict positive finite integer cost
+  const catalogItem = REWARD_CATALOG.find(
+    (item) => (rewardId && item.id === rewardId) || (rewardTitle && item.title === String(rewardTitle).trim())
+  );
+
+  const resolvedTitle = catalogItem ? catalogItem.title : (typeof rewardTitle === 'string' ? rewardTitle.trim() : '');
+  const resolvedCost = catalogItem ? catalogItem.pointsCost : Number(pointsCost);
+
+  if (!resolvedTitle || !Number.isFinite(resolvedCost) || resolvedCost <= 0 || !Number.isInteger(resolvedCost)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Valid reward item and positive integer points cost are required'
+    });
   }
 
   try {
-    const user = await User.findById(req.user.id);
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
+    const updatedUser = await User.findOneAndUpdate(
+      { _id: req.user.id, rewardsPoints: { $gte: resolvedCost } },
+      { $inc: { rewardsPoints: -resolvedCost } },
+      { new: true }
+    );
+
+    if (!updatedUser) {
+      const exists = await User.exists({ _id: req.user.id });
+      if (!exists) return res.status(404).json({ success: false, message: 'User not found' });
+      return res.status(400).json({ success: false, message: 'Insufficient Savior Points balance' });
     }
 
-    if (user.rewardsPoints < pointsCost) {
-      return res.status(400).json({ success: false, message: 'Insufficient points balance' });
-    }
+    const config = await getRewardConfig();
+    const levelInfo = computeRewardLevel(updatedUser.rewardsPoints, config.levelThresholds);
+    updatedUser.rewardLevel = levelInfo.currentLevel;
+    await updatedUser.save();
 
-    // Deduct points
-    user.rewardsPoints -= pointsCost;
-    await user.save();
+    const voucherCode = `LL-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
-    // Generate random 8-character alphanumeric voucher code
-    const voucherCode = Math.random().toString(36).substring(2, 10).toUpperCase();
-
-    const claim = new Reward({
+    const claim = await Reward.create({
       user: req.user.id,
-      title: rewardTitle,
-      description: `Redeemed voucher code for ${rewardTitle}`,
-      pointsCost,
+      title: resolvedTitle,
+      description: catalogItem ? catalogItem.description : `Redeemed voucher code for ${resolvedTitle}`,
+      pointsCost: resolvedCost,
       code: voucherCode
     });
 
-    await claim.save();
+    const tx = await PointsTransaction.create({
+      user: req.user.id,
+      activityType: 'REWARD_CLAIM',
+      points: -resolvedCost,
+      balanceAfter: updatedUser.rewardsPoints,
+      title: `Redeemed: ${resolvedTitle}`,
+      description: `Voucher Code: ${voucherCode}`,
+      referenceKey: `CLAIM:${claim._id}`,
+      metadata: { claimId: claim._id, code: voucherCode }
+    });
+
+    const io = req.app.get('socketio');
+    emitRewardsUpdate(io, updatedUser._id, {
+      points: updatedUser.rewardsPoints,
+      rewardLevel: levelInfo.currentLevel,
+      levelProgress: levelInfo,
+      livesHelped: updatedUser.livesHelped || 0,
+      completedCount: updatedUser.completedDonations || 0,
+      latestTransaction: tx
+    });
 
     res.json({
       success: true,
       message: 'Points redeemed successfully!',
       claimCode: voucherCode,
-      remainingPoints: user.rewardsPoints
+      remainingPoints: updatedUser.rewardsPoints,
+      rewardLevel: levelInfo.currentLevel
     });
   } catch (error) {
     console.error('Claim rewards error:', error);
@@ -347,6 +499,10 @@ router.put('/appointments/:id', protect, async (req, res) => {
       const nextElig = calculateNextEligibleDate(completionDate, donor.gender, cleanType);
       const certId = `LLAI-CERT-${completionDate.toISOString().slice(0, 10).replace(/-/g, '')}-${appointment._id.toString().slice(-6).toUpperCase()}`;
 
+      const rewardCfg = await getRewardConfig();
+      const apptPts = Number(rewardCfg.pointValues.VERIFIED_APPOINTMENT ?? 20);
+      const donPts = Number(rewardCfg.pointValues.VERIFIED_DONATION ?? 100);
+
       appointment.status = 'Completed';
       appointment.donationType = cleanType;
       appointment.certificateIssued = true;
@@ -354,7 +510,7 @@ router.put('/appointments/:id', protect, async (req, res) => {
       appointment.confirmedBy = isHospital ? req.user.id : appointment.hospital || null;
       appointment.confirmedAt = completionDate;
       appointment.nextEligibleDate = nextElig;
-      appointment.pointsAwarded = 100;
+      appointment.pointsAwarded = donPts + apptPts;
       appointment.verification = {
         ...(appointment.verification?.toObject ? appointment.verification.toObject() : appointment.verification),
         donorConfirmed: true,
@@ -368,7 +524,6 @@ router.put('/appointments/:id', protect, async (req, res) => {
       };
       await appointment.save();
 
-      donor.rewardsPoints = (donor.rewardsPoints || 0) + 100;
       donor.completedDonations = (donor.completedDonations || 0) + 1;
       donor.lastDonationDate = completionDate;
       donor.nextEligibleDate = nextElig;
@@ -376,10 +531,36 @@ router.put('/appointments/:id', protect, async (req, res) => {
       donor.autoPausedUntilEligible = true;
       donor.eligibilityNotifiedForDate = null;
 
-      const completedDocs = await Donation.find({ donor: donor._id, status: 'Completed' }).lean();
+      const completedDocs = await Donation.find({ donor: donor._id, status: { $in: CONFIRMED_DONATION_STATUSES } }).lean();
       const { badges } = buildDonorAchievements(donor, completedDocs);
       donor.badges = badges;
       await donor.save();
+
+      const io = req.app.get('socketio');
+      // Only award points AFTER verified appointment completion (never for uncompleted appointments)
+      await awardActivityPoints({
+        userId: donor._id,
+        activityType: 'VERIFIED_APPOINTMENT',
+        referenceKey: `APPT:${appointment._id}`,
+        title: 'Attended Verified Donation Appointment',
+        description: `Verified visit at ${appointment.hospitalName || 'Blood Centre'}`,
+        verifiedBy: isHospital ? req.user._id : null,
+        metadata: { appointmentId: appointment._id },
+        io,
+        sendNotification: false
+      });
+      await awardActivityPoints({
+        userId: donor._id,
+        activityType: 'VERIFIED_DONATION',
+        referenceKey: `DONATION:${appointment._id}`,
+        title: 'Completed Verified Blood Donation',
+        description: `${cleanType} donation (${appointment.bloodGroup})`,
+        livesHelpedIncrement: Math.max(1, Number(appointment.units || 1)),
+        verifiedBy: isHospital ? req.user._id : null,
+        metadata: { donationId: appointment._id, certificateId: certId },
+        io,
+        sendNotification: false
+      });
 
       // Add collected unit to hospital inventory only when linked to an authorized hospital account
       const Inventory = require('../models/Inventory');
@@ -406,7 +587,6 @@ router.put('/appointments/:id', protect, async (req, res) => {
         message: `${verifierLabel} confirmed your ${cleanType} donation (${appointment.bloodGroup}). Certificate ${certId} issued. Next eligible date (${cooldownDays} days): ${nextDateLabel}.`
       });
 
-      const io = req.app.get('socketio');
       if (io) {
         io.to(`user:${donor._id.toString()}`).emit('new_notification', { recipientId: donor._id, notification: notif });
         if (inv) {
@@ -476,16 +656,18 @@ router.get('/nearby-centers', protect, async (req, res) => {
     const bloodGroup = typeof req.query.bloodGroup === 'string' ? req.query.bloodGroup.trim() : 'All';
     const forceRefresh = req.query.refresh === 'true' || req.query.refresh === '1';
 
-    const result = await findNearbyFacilities({
-      lat,
-      lon,
-      radiusKm,
-      searchQuery,
-      facilityType,
-      bloodGroup,
-      forceRefresh
-    });
-    const userReadableAddress = await reverseGeocodeArea(lat, lon);
+    const [result, userReadableAddress] = await Promise.all([
+      findNearbyFacilities({
+        lat,
+        lon,
+        radiusKm,
+        searchQuery,
+        facilityType,
+        bloodGroup,
+        forceRefresh
+      }),
+      reverseGeocodeArea(lat, lon)
+    ]);
 
     return res.json({
       success: true,

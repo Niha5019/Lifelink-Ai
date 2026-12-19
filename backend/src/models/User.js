@@ -154,6 +154,35 @@ const UserSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+  rewardLevel: {
+    type: String,
+    enum: ['Bronze Savior', 'Silver Savior', 'Gold Savior'],
+    default: 'Bronze Savior'
+  },
+  livesHelped: {
+    type: Number,
+    default: 0
+  },
+  referralCode: {
+    type: String,
+    sparse: true,
+    unique: true,
+    trim: true,
+    uppercase: true
+  },
+  referredBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  referralRewarded: {
+    type: Boolean,
+    default: false
+  },
+  profileCompletionRewarded: {
+    type: Boolean,
+    default: false
+  },
   badges: {
     type: [String],
     default: []

@@ -1,0 +1,20 @@
+{
+  "name": "lifelink-ai-appium-tests",
+  "version": "1.0.0",
+  "description": "Appium UiAutomator2 E2E functionality test suite (340+ test cases) for LifeLink AI Flutter Mobile App with Excel reporting",
+  "main": "tests/app-tests.js",
+  "scripts": {
+    "test": "node tests/app-tests.js",
+    "export-plan": "node tests/app-tests.js --export-plan",
+    "appium": "npx appium"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "webdriverio": "^9.12.0"
+  },
+  "devDependencies": {
+    "appium": "^2.16.2",
+    "appium-chromium-driver": "^1.5.1",
+    "appium-uiautomator2-driver": "^4.1.2"
+  }
+}

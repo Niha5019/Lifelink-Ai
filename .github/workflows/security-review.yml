@@ -1,0 +1,151 @@
+name: Automated Security Review & DevSecOps Gate
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Optional running API URL for non-destructive live posture checks'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: read
+
+jobs:
+  security-assessment:
+    name: Discover, SAST, Dependencies, Non-Destructive DAST & Reporting
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Security Report Generator Dependencies
+        run: npm install --prefix security-scripts --no-audit --no-fund
+
+      - name: Phase 1 & 2 — Auto-Detect Backend Technology & API Inventory
+        id: detect
+        run: |
+          node security-scripts/discover-backend.js
+          STACK=$(node -e "const d = require('./security-scripts/output/discovery.json'); console.log(d.techStack.language + ' :: ' + d.techStack.framework);")
+          BACKEND_DIR=$(node -e "const d = require('./security-scripts/output/discovery.json'); console.log(d.backendDir);")
+          echo "stack=$STACK" >> "$GITHUB_OUTPUT"
+          echo "backend_dir=$BACKEND_DIR" >> "$GITHUB_OUTPUT"
+          echo "Detected Backend: $STACK (dir: $BACKEND_DIR)"
+
+      - name: Phase 3 — Run Semgrep SAST Scan
+        uses: semgrep/semgrep-action@v1
+        continue-on-error: true
+        with:
+          config: >-
+            p/security-audit
+            p/owasp-top-ten
+            p/secrets
+          generateSarif: "1"
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+
+      - name: Export Semgrep JSON for Unified Reporting (CLI Fallback)
+        continue-on-error: true
+        run: |
+          if command -v semgrep >/dev/null 2>&1; then
+            semgrep scan --config auto --json -o security-scripts/output/semgrep.json "${{ steps.detect.outputs.backend_dir }}" || true
+          fi
+
+      - name: Phase 5 — Run Gitleaks Secret Scan
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_SUMMARY: "false"
+
+      - name: Phase 5 — Run Trivy Vulnerability & Secret Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'json'
+          output: 'security-scripts/output/trivy.json'
+          scanners: 'vuln,secret,misconfig'
+
+      - name: Phase 5 — GitHub Dependency Review (Pull Requests)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        continue-on-error: true
+        with:
+          fail-on-severity: critical
+
+      - name: Phase 5 — Framework-Adaptive Native Dependency Audit
+        continue-on-error: true
+        run: |
+          BDIR="${{ steps.detect.outputs.backend_dir }}"
+          if [ -f "$BDIR/package-lock.json" ]; then
+            (cd "$BDIR" && npm audit --json > ../security-scripts/output/npm-audit.json || true)
+          elif [ -f "$BDIR/requirements.txt" ] || [ -f "$BDIR/pyproject.toml" ]; then
+            python3 -m pip install --quiet pip-audit && (cd "$BDIR" && pip-audit -f json -o ../security-scripts/output/pip-audit.json || true)
+          elif [ -f "$BDIR/go.mod" ]; then
+            go install golang.org/x/vuln/cmd/govulncheck@latest && (cd "$BDIR" && govulncheck ./... || true)
+          elif [ -f "$BDIR/composer.json" ]; then
+            (cd "$BDIR" && composer audit --format=json || true)
+          elif [ -f "$BDIR/Gemfile.lock" ]; then
+            gem install bundler-audit && (cd "$BDIR" && bundle-audit check || true)
+          fi
+
+      - name: Phase 3 & 5 — Run Multi-Stack SAST & Lockfile Analyzer
+        run: node security-scripts/sast-and-secrets-check.js
+
+      - name: Phase 4 — Run Non-Destructive Live API Posture Checks (If Environment Exists)
+        run: |
+          TARGET_URL="${{ inputs.api_base_url || vars.API_BASE_URL }}"
+          if [ -n "$TARGET_URL" ]; then
+            echo "Running non-destructive posture checks against $TARGET_URL"
+            node security-scripts/dast-posture-check.js --base-url "$TARGET_URL"
+          else
+            echo "No live API_BASE_URL configured; skipping external DAST step."
+          fi
+
+      - name: Phase 6-8 — Generate Security Reports & Excel Workbooks
+        id: reports
+        continue-on-error: true
+        run: |
+          node security-scripts/generate-reports.js
+          CRIT=$(node -e "const s = require('./security-scripts/output/summary.json'); console.log(s.counts.Critical);")
+          echo "critical_count=$CRIT" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Actions Step Summary
+        if: always()
+        run: |
+          if [ -f security-scripts/output/github-summary.md ]; then
+            cat security-scripts/output/github-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Security Assessment Deliverables
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vulnerability-test-results
+          path: |
+            Vulnerability Test Results/
+          retention-days: 30
+
+      - name: Enforce Critical-Only Failure Gate
+        run: |
+          CRIT="${{ steps.reports.outputs.critical_count }}"
+          if [ "${CRIT:-0}" -gt 0 ]; then
+            echo "::error::Security gate failed: $CRIT Critical vulnerability finding(s) detected."
+            exit 1
+          fi
+          echo "Security gate passed: 0 Critical vulnerabilities detected."

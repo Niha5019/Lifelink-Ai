@@ -626,38 +626,24 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Logo Container with Soft Ambient Glow
+                        // Official LifeLink AI Logo on Plain White Background (No Circular Border)
                         Container(
                           width: 175,
                           height: 175,
                           decoration: BoxDecoration(
-                            shape: BoxShape.circle,
+                            borderRadius: BorderRadius.circular(22),
                             color: Colors.white,
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFFFF3E3E).withOpacity(0.18),
-                                blurRadius: 36,
-                                spreadRadius: 6,
-                                offset: const Offset(0, 10),
-                              ),
-                              BoxShadow(
-                                color: const Color(0xFF2563EB).withOpacity(0.12),
+                                color: const Color(0xFF0F172A).withOpacity(0.08),
                                 blurRadius: 24,
                                 spreadRadius: 2,
-                                offset: const Offset(0, -6),
+                                offset: const Offset(0, 8),
                               ),
                             ],
                           ),
-                          padding: const EdgeInsets.all(14.0),
-                          child: ClipOval(
-                            child: Image.asset(
-                              'assets/images/lifelink_logo.png',
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return const CustomSplashLogo();
-                              },
-                            ),
-                          ),
+                          padding: const EdgeInsets.all(10.0),
+                          child: const OfficialLifeLinkLogo(size: 155, padding: 0, borderRadius: 12),
                         ),
                         const SizedBox(height: 36),
                         // App Name: LifeLink AI
@@ -758,7 +744,41 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 }
 
-// Vector fallback logo icon
+/// Shared official LifeLink AI PNG logo widget on a plain white background (no circular border).
+class OfficialLifeLinkLogo extends StatelessWidget {
+  final double size;
+  final double padding;
+  final double borderRadius;
+
+  const OfficialLifeLinkLogo({
+    super.key,
+    this.size = 48,
+    this.padding = 4,
+    this.borderRadius = 10,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(padding),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(borderRadius),
+      ),
+      child: Image.asset(
+        'assets/images/lifelink_logo.png',
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) {
+          return const CustomSplashLogo();
+        },
+      ),
+    );
+  }
+}
+
+// Vector fallback logo icon (shown only if asset missing)
 class CustomSplashLogo extends StatelessWidget {
   const CustomSplashLogo({super.key});
 
@@ -819,30 +839,13 @@ class WelcomeScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(),
-              // Logo: Heart + Blood Drop combination
-              Center(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    const Icon(
-                      Icons.favorite,
-                      size: 140,
-                      color: Color(0xFFFF3E3E), // Main Red Accent
-                    ),
-                    Positioned(
-                      bottom: 25,
-                      child: Icon(
-                        Icons.water_drop,
-                        size: 60,
-                        color: Colors.white.withOpacity(0.9),
-                      ),
-                    ),
-                  ],
-                ),
+              // Official LifeLink AI Logo
+              const Center(
+                child: OfficialLifeLinkLogo(size: 145, padding: 8, borderRadius: 18),
               ),
               const SizedBox(height: 24),
               const Text(
-                'LifeLink',
+                'LifeLink AI',
                 style: TextStyle(
                   fontSize: 42,
                   fontWeight: FontWeight.bold,
@@ -2121,8 +2124,8 @@ class _AuthScreenState extends State<AuthScreen> {
             backgroundColor: const Color(0xFF1E2430),
             title: const Row(
               children: [
-                Icon(Icons.lock_reset, color: Color(0xFFFF3E3E)),
-                SizedBox(width: 8),
+                OfficialLifeLinkLogo(size: 32, padding: 3, borderRadius: 8),
+                SizedBox(width: 10),
                 Expanded(
                   child: Text('Forgot Password', style: TextStyle(color: Colors.white, fontSize: 18)),
                 ),
@@ -2250,18 +2253,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       Center(
                         child: Column(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFF3E3E).withOpacity(0.12),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.water_drop,
-                                size: 42,
-                                color: Color(0xFFFF3E3E),
-                              ),
-                            ),
+                            const OfficialLifeLinkLogo(size: 74, padding: 6, borderRadius: 14),
                             const SizedBox(height: 12),
                             const Text(
                               'LifeLink AI',
@@ -2688,18 +2680,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       Center(
                         child: Column(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFF3E3E).withOpacity(0.12),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.lock_reset,
-                                size: 40,
-                                color: Color(0xFFFF3E3E),
-                              ),
-                            ),
+                            const OfficialLifeLinkLogo(size: 68, padding: 6, borderRadius: 14),
                             const SizedBox(height: 12),
                             const Text(
                               'Reset Password',
@@ -3015,8 +2996,8 @@ class MainDashboardState extends State<MainDashboard> {
         backgroundColor: const Color(0xFF121620),
         title: Row(
           children: [
-            const Icon(Icons.water_drop, color: Color(0xFFFF3E3E), size: 22),
-            const SizedBox(width: 8),
+            const OfficialLifeLinkLogo(size: 30, padding: 2, borderRadius: 7),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 activeTitle,
@@ -3121,6 +3102,24 @@ class MainDashboardState extends State<MainDashboard> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
+                    child: Row(
+                      children: [
+                        OfficialLifeLinkLogo(size: 28, padding: 2, borderRadius: 6),
+                        SizedBox(width: 10),
+                        Text(
+                          'LifeLink AI',
+                          style: TextStyle(
+                            color: Color(0xFFFF3E3E),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(color: Colors.white10),
                   _drawerTile(Icons.dashboard_outlined, 'Dashboard & Stats', 0),
                   _drawerTile(Icons.map_outlined, 'Live Interactive Map', 3),
                   if (!isDonor) _drawerTile(Icons.sos_outlined, 'Emergency SOS Broadcast', 6, color: const Color(0xFFFF3E3E)),
@@ -3766,7 +3765,13 @@ class _HomeTabState extends State<HomeTab> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('LifeLink AI'),
+        title: const Row(
+          children: [
+            OfficialLifeLinkLogo(size: 28, padding: 2, borderRadius: 6),
+            SizedBox(width: 10),
+            Text('LifeLink AI'),
+          ],
+        ),
         actions: [
           IconButton(onPressed: fetchRequests, icon: const Icon(Icons.refresh)),
           IconButton(onPressed: () => auth.logout(), icon: const Icon(Icons.logout)),
@@ -6191,7 +6196,7 @@ class _AnalyzerTabState extends State<AnalyzerTab> {
   }
 }
 
-// 5. Rewards Tab: Badges, milestones and Digital QR ID
+// 5. Real-Time Savior Points, Levels, Wallet, Transactions & Appreciation Certificates Tab
 class RewardsTab extends StatefulWidget {
   const RewardsTab({super.key});
 
@@ -6200,9 +6205,219 @@ class RewardsTab extends StatefulWidget {
 }
 
 class _RewardsTabState extends State<RewardsTab> {
+  bool isLoading = true;
   int points = 0;
   int completedCount = 0;
+  int livesHelped = 0;
+  String rewardLevel = 'Bronze Savior';
+  Map<String, dynamic> levelProgress = {};
+  Map<String, dynamic>? eligibility;
+  String referralCode = '';
   List<dynamic> badges = [];
+  List<dynamic> achievements = [];
+  List<dynamic> transactions = [];
+  List<dynamic> certificates = [];
+  List<dynamic> claimedRewards = [];
+  List<dynamic> catalog = [];
+  Map<String, dynamic> pointValues = {
+    'VERIFIED_DONATION': 100,
+    'EMERGENCY_REQUEST_HELP': 50,
+    'VERIFIED_APPOINTMENT': 20,
+    'REFERRAL_SIGNUP': 10,
+    'COMPLETE_PROFILE': 5,
+  };
+  IO.Socket? _socketRef;
+  late final void Function(dynamic) _onRewardsEvent;
+
+  @override
+  void initState() {
+    super.initState();
+    _onRewardsEvent = (_) {
+      if (mounted) _loadRewardsSummary();
+    };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadRewardsSummary();
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      _socketRef = auth.socket;
+      _socketRef?.on('rewards_updated', _onRewardsEvent);
+      _socketRef?.on('donation_confirmed', _onRewardsEvent);
+    });
+  }
+
+  @override
+  void dispose() {
+    _socketRef?.off('rewards_updated', _onRewardsEvent);
+    _socketRef?.off('donation_confirmed', _onRewardsEvent);
+    super.dispose();
+  }
+
+  Future<void> _loadRewardsSummary() async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    if (auth.token.isEmpty) {
+      if (mounted) setState(() => isLoading = false);
+      return;
+    }
+    try {
+      final res = await http.get(
+        Uri.parse('${auth.apiBaseUrl}/rewards/my'),
+        headers: {'Authorization': 'Bearer ${auth.token}'},
+      ).timeout(const Duration(seconds: 12));
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        if (data['success'] == true) {
+          setState(() {
+            points = (data['points'] as num?)?.toInt() ?? 0;
+            completedCount = (data['completedCount'] as num?)?.toInt() ?? 0;
+            livesHelped = (data['livesHelped'] as num?)?.toInt() ?? completedCount;
+            rewardLevel = (data['rewardLevel'] ?? 'Bronze Savior').toString();
+            levelProgress = data['levelProgress'] is Map ? Map<String, dynamic>.from(data['levelProgress']) : {};
+            eligibility = data['eligibility'] is Map ? Map<String, dynamic>.from(data['eligibility']) : null;
+            referralCode = (data['referralCode'] ?? '').toString();
+            badges = data['badges'] is List ? data['badges'] as List<dynamic> : [];
+            achievements = data['achievements'] is List ? data['achievements'] as List<dynamic> : [];
+            transactions = data['transactions'] is List ? data['transactions'] as List<dynamic> : [];
+            certificates = data['certificates'] is List ? data['certificates'] as List<dynamic> : [];
+            claimedRewards = data['claimedRewards'] is List ? data['claimedRewards'] as List<dynamic> : [];
+            catalog = data['rewardCatalog'] is List ? data['rewardCatalog'] as List<dynamic> : [];
+            if (data['rewardConfig'] is Map && data['rewardConfig']['pointValues'] is Map) {
+              pointValues = Map<String, dynamic>.from(data['rewardConfig']['pointValues']);
+            }
+            isLoading = false;
+          });
+          return;
+        }
+      }
+    } catch (_) {}
+    if (mounted) setState(() => isLoading = false);
+  }
+
+  Future<void> _redeemVoucher(String rewardId, String title, int cost) async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    try {
+      final res = await http.post(
+        Uri.parse('${auth.apiBaseUrl}/rewards/claim'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${auth.token}',
+        },
+        body: jsonEncode({'rewardId': rewardId, 'rewardTitle': title, 'pointsCost': cost}),
+      ).timeout(const Duration(seconds: 12));
+      if (!mounted) return;
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode == 200 && data['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFF10B981),
+            content: Text('Claimed! Voucher Code: ${data['claimCode']}'),
+          ),
+        );
+        _loadRewardsSummary();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFDC2626),
+            content: Text((data['message'] ?? 'Unable to claim reward').toString()),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Network error while redeeming reward.')),
+      );
+    }
+  }
+
+  void _showCertificateDialog(Map<String, dynamic> cert) {
+    final certId = (cert['certificateId'] ?? '').toString();
+    final donorName = (cert['donorName'] ?? 'LifeLink AI Savior').toString();
+    final hospital = (cert['hospitalName'] ?? 'Authorized Blood Centre').toString();
+    final dateStr = formatDdMmYyyy(cert['donationDate']);
+    final blood = (cert['bloodGroup'] ?? 'O+').toString();
+    final dType = (cert['donationType'] ?? 'Whole Blood').toString();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF121620),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFFFBBF24), width: 1.5),
+        ),
+        title: const Row(
+          children: [
+            OfficialLifeLinkLogo(size: 36, padding: 3, borderRadius: 8),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Donation Appreciation Certificate',
+                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('LIFELINK AI VERIFIED CREDENTIAL', style: TextStyle(color: Color(0xFF00D2FF), fontSize: 11, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            _certRow('Donor Name', donorName),
+            _certRow('Certificate ID', certId, valueColor: const Color(0xFF00D2FF)),
+            _certRow('Donation Date', dateStr, valueColor: const Color(0xFF10B981)),
+            _certRow('Blood Group & Type', '$blood • $dType', valueColor: const Color(0xFFFF3E3E)),
+            _certRow('Center / Hospital', hospital),
+          ],
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              final textCopy = 'LifeLink AI Appreciation Certificate\nCertificate ID: $certId\nDonor: $donorName\nBlood Group: $blood ($dType)\nCenter: $hospital\nDonation Date: $dateStr';
+              Clipboard.setData(ClipboardData(text: textCopy));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Certificate $certId details copied to save/share!')),
+              );
+            },
+            icon: const Icon(Icons.download_rounded, color: Color(0xFF10B981)),
+            label: const Text('Download / Save', style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close', style: TextStyle(color: Colors.white70)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _certRow(String label, String val, {Color valueColor = Colors.white}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(val, textAlign: TextAlign.right, style: TextStyle(color: valueColor, fontWeight: FontWeight.bold, fontSize: 12.5)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _tierAccentColor(String level) {
+    if (level == 'Gold Savior') return const Color(0xFFFBBF24);
+    if (level == 'Silver Savior') return const Color(0xFFE2E8F0);
+    return const Color(0xFFF97316);
+  }
+
+  String _tierEmoji(String level) {
+    if (level == 'Gold Savior') return '🥇';
+    if (level == 'Silver Savior') return '🥈';
+    return '🥉';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -6211,75 +6426,291 @@ class _RewardsTabState extends State<RewardsTab> {
 
     final qrData = jsonEncode({
       'id': user?['id'] ?? user?['_id'] ?? '',
-      'name': user?['name'] ?? 'Savior',
+      'name': user?['name'] ?? 'Member',
       'blood': user?['bloodGroup'] ?? 'O+',
     });
 
-    final currentPoints = user?['rewardsPoints'] ?? points;
-    final currentCompleted = user?['completedDonations'] ?? completedCount;
-    final currentBadges = user?['badges'] ?? badges;
+    final currentPoints = points;
+    final tierColor = _tierAccentColor(rewardLevel);
+    final tierIcon = _tierEmoji(rewardLevel);
+    final double targetProgress = ((levelProgress['progressPct'] as num?)?.toDouble() ??
+            (currentPoints >= 500
+                ? 100.0
+                : (currentPoints >= 200 ? ((currentPoints - 200) / 3.0) : (currentPoints / 2.0))))
+        .clamp(0.0, 100.0) /
+        100.0;
+    final nextLevel = levelProgress['nextLevel']?.toString();
+    final ptsToNext = (levelProgress['pointsToNextLevel'] as num?)?.toInt() ?? 0;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('🏆 Savior Virtual Wallet')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+      backgroundColor: const Color(0xFF0A0C10),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF121620),
+        title: const Row(
           children: [
-            const SizedBox(height: 10),
-            FlippingWalletCard(
-              user: user ?? {},
-              points: currentPoints,
-              completedCount: currentCompleted,
-              badges: currentBadges,
-              qrData: qrData,
-            ),
-            const SizedBox(height: 24),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Redeem Savior Vouchers:',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: ListTile(
-                title: const Text('🎁 Free Health Diagnostic Voucher'),
-                subtitle: const Text('Cost: 200 Savior Points'),
-                trailing: ElevatedButton(
-                  onPressed: () {
-                    if (currentPoints >= 200) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Voucher claimed! Check savings tab.')),
-                      );
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Insufficient points.')),
-                      );
-                    }
-                  },
-                  child: const Text('Claim'),
-                ),
-              ),
-            ),
-            Card(
-              child: ListTile(
-                title: const Text('☕ Free Coffee & Snack Voucher'),
-                subtitle: const Text('Cost: 80 Savior Points'),
-                trailing: ElevatedButton(
-                  onPressed: () {
-                    if (currentPoints >= 80) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Voucher claimed! Voucher Code: SAVCOFFEE77')),
-                      );
-                    }
-                  },
-                  child: const Text('Claim'),
-                ),
-              ),
-            ),
+            OfficialLifeLinkLogo(size: 28, padding: 2, borderRadius: 6),
+            SizedBox(width: 10),
+            Text('Savior Wallet & Rewards', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh Savior Wallet',
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadRewardsSummary,
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadRewardsSummary,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (isLoading)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: LinearProgressIndicator(color: Color(0xFFFF3E3E)),
+                ),
+
+              // Eligibility safety reminder when medically ineligible
+              if (eligibility != null && eligibility!['isEligible'] == false)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B).withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.45)),
+                  ),
+                  child: Text(
+                    '⚕️ Medical & Cooldown Notice: ${eligibility!['statusLabel'] ?? 'Currently ineligible to donate'}. Please rest until cleared; non-clinical milestones remain active.',
+                    style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 12.5),
+                  ),
+                ),
+
+              // Flipping Wallet Card
+              FlippingWalletCard(
+                user: user ?? {},
+                points: currentPoints,
+                completedCount: completedCount,
+                livesHelped: livesHelped,
+                rewardLevel: rewardLevel,
+                tierColor: tierColor,
+                tierEmoji: tierIcon,
+                badges: badges,
+                qrData: qrData,
+              ),
+              const SizedBox(height: 18),
+
+              // Animated Level Progress Card
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF121620),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: tierColor.withOpacity(0.4)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          nextLevel != null ? 'Progress to $nextLevel' : 'Gold Savior Max Tier',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                        Text(
+                          nextLevel != null ? '$ptsToNext pts left' : '100%',
+                          style: TextStyle(color: tierColor, fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0.0, end: targetProgress),
+                      duration: const Duration(milliseconds: 800),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, val, _) => ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: val,
+                          minHeight: 11,
+                          backgroundColor: Colors.white10,
+                          valueColor: AlwaysStoppedAnimation<Color>(tierColor),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      children: [
+                        Text('🥉 Bronze: 0–199', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                        Text('🥈 Silver: 200–499', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                        Text('🥇 Gold: 500+', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Referral Code Card
+              if (referralCode.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF121620),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFF00D2FF).withOpacity(0.35)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.share, color: Color(0xFF00D2FF)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Refer a Donor (+${pointValues['REFERRAL_SIGNUP'] ?? 10} pts)',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
+                            ),
+                            Text(
+                              'Your Referral Code: $referralCode',
+                              style: const TextStyle(color: Color(0xFF00D2FF), fontWeight: FontWeight.w600, fontSize: 12.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: referralCode));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Referral code $referralCode copied!')),
+                          );
+                        },
+                        child: const Text('Copy', style: TextStyle(color: Color(0xFF00D2FF), fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 18),
+
+              // Redeem Savior Vouchers
+              const Text('Redeem Savior Vouchers:', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white)),
+              const SizedBox(height: 8),
+              ...(catalog.isNotEmpty
+                      ? catalog
+                      : [
+                          {'id': 'wellness_checkup', 'title': 'Free Health Checkup', 'description': 'Comprehensive clinical diagnostic voucher', 'pointsCost': 200, 'icon': '🩺'},
+                          {'id': 'coffee_snack', 'title': 'Free Coffee Reward', 'description': 'Complimentary coffee & recovery snack', 'pointsCost': 80, 'icon': '☕'},
+                        ])
+                  .map((item) {
+                final cost = (item['pointsCost'] as num?)?.toInt() ?? 100;
+                final title = (item['title'] ?? 'Reward').toString();
+                final rid = (item['id'] ?? title).toString();
+                return Card(
+                  color: const Color(0xFF121620),
+                  child: ListTile(
+                    title: Text('${item['icon'] ?? '🎁'} $title', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    subtitle: Text('Cost: $cost Savior Points', style: const TextStyle(color: Colors.grey)),
+                    trailing: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF3E3E)),
+                      onPressed: currentPoints >= cost ? () => _redeemVoucher(rid, title, cost) : null,
+                      child: const Text('Claim'),
+                    ),
+                  ),
+                );
+              }),
+              const SizedBox(height: 18),
+
+              // Digital Achievement Badges
+              const Text('Digital Achievement Badges:', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _badgeChip('🥉 Bronze Savior', true),
+                  _badgeChip('🥈 Silver Savior', currentPoints >= 200 || badges.contains('Silver Savior')),
+                  _badgeChip('🥇 Gold Savior', currentPoints >= 500 || badges.contains('Gold Savior')),
+                  ...achievements.map((a) => _badgeChip('${a['icon'] ?? '🏅'} ${a['title']}', a['unlocked'] == true)),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Digital Certificates
+              Text('Digital Certificates (${certificates.length}):', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white)),
+              const SizedBox(height: 8),
+              if (certificates.isEmpty)
+                const Text('Certificates are issued automatically after each verified donation.', style: TextStyle(color: Colors.grey, fontSize: 13))
+              else
+                ...certificates.map((cert) {
+                  final map = Map<String, dynamic>.from(cert as Map);
+                  return Card(
+                    color: const Color(0xFF121620),
+                    child: ListTile(
+                      leading: const Icon(Icons.verified, color: Color(0xFF00D2FF)),
+                      title: Text('${map['certificateId']}', style: const TextStyle(color: Color(0xFF00D2FF), fontWeight: FontWeight.bold, fontSize: 13.5)),
+                      subtitle: Text(
+                        '${map['hospitalName'] ?? 'Blood Centre'} • ${formatDdMmYyyy(map['donationDate'])}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                      trailing: TextButton(
+                        onPressed: () => _showCertificateDialog(map),
+                        child: const Text('View / Save'),
+                      ),
+                    ),
+                  );
+                }),
+              const SizedBox(height: 18),
+
+              // Recent Points Transaction History
+              Text('Recent Points History (${transactions.length}):', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Colors.white)),
+              const SizedBox(height: 8),
+              if (transactions.isEmpty)
+                const Text('No verified point transactions recorded yet.', style: TextStyle(color: Colors.grey, fontSize: 13))
+              else
+                ...transactions.map((tx) {
+                  final pts = (tx['points'] as num?)?.toInt() ?? 0;
+                  return Card(
+                    color: const Color(0xFF121620),
+                    child: ListTile(
+                      title: Text((tx['title'] ?? '').toString(), style: const TextStyle(color: Colors.white, fontSize: 13.5)),
+                      subtitle: Text(formatDdMmYyyy(tx['createdAt']), style: const TextStyle(color: Colors.grey, fontSize: 11.5)),
+                      trailing: Text(
+                        pts >= 0 ? '+$pts pts' : '$pts pts',
+                        style: TextStyle(
+                          color: pts >= 0 ? const Color(0xFF10B981) : const Color(0xFFF87171),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _badgeChip(String label, bool unlocked) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: unlocked ? const Color(0xFF10B981).withOpacity(0.16) : const Color(0xFF121620),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: unlocked ? const Color(0xFF10B981).withOpacity(0.55) : Colors.white12),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(color: unlocked ? Colors.white : Colors.grey, fontSize: 12, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -6290,6 +6721,10 @@ class FlippingWalletCard extends StatefulWidget {
   final Map<String, dynamic> user;
   final int points;
   final int completedCount;
+  final int livesHelped;
+  final String rewardLevel;
+  final Color tierColor;
+  final String tierEmoji;
   final List<dynamic> badges;
   final String qrData;
 
@@ -6298,6 +6733,10 @@ class FlippingWalletCard extends StatefulWidget {
     required this.user,
     required this.points,
     required this.completedCount,
+    this.livesHelped = 0,
+    this.rewardLevel = 'Bronze Savior',
+    this.tierColor = const Color(0xFFF97316),
+    this.tierEmoji = '🥉',
     required this.badges,
     required this.qrData,
   });
@@ -6348,7 +6787,7 @@ class _FlippingWalletCardState extends State<FlippingWalletCard> with SingleTick
             return Transform(
               alignment: Alignment.center,
               transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.001) // perspective mapping
+                ..setEntry(3, 2, 0.001)
                 ..rotateY(value),
               child: isBackSide
                   ? Transform(
@@ -6366,12 +6805,15 @@ class _FlippingWalletCardState extends State<FlippingWalletCard> with SingleTick
 
   Widget _buildCardFront() {
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: widget.tierColor.withOpacity(0.45)),
+      ),
       color: const Color(0xFF1E293B),
       child: Container(
         width: 320,
-        height: 380,
-        padding: const EdgeInsets.all(24),
+        height: 365,
+        padding: const EdgeInsets.all(22),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -6385,24 +6827,32 @@ class _FlippingWalletCardState extends State<FlippingWalletCard> with SingleTick
                 ),
                 Text(
                   widget.user['bloodGroup'] ?? 'O+',
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFFFF3E3E)),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFFFF3E3E)),
                 )
               ],
             ),
             Center(
               child: Column(
                 children: [
-                  const Text('❤️', style: TextStyle(fontSize: 48)),
-                  const SizedBox(height: 8),
+                  const OfficialLifeLinkLogo(size: 56, padding: 4, borderRadius: 12),
+                  const SizedBox(height: 10),
                   Text(
-                    widget.user['name'] ?? 'Savior Donor',
+                    widget.user['name'] ?? 'LifeLink Member',
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Gold Tier Savior Donor',
-                    style: TextStyle(color: Colors.blueAccent, fontSize: 13, fontWeight: FontWeight.bold),
-                  )
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: widget.tierColor.withOpacity(0.16),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: widget.tierColor.withOpacity(0.5)),
+                    ),
+                    child: Text(
+                      '${widget.tierEmoji} ${widget.rewardLevel}',
+                      style: TextStyle(color: widget.tierColor, fontSize: 12.5, fontWeight: FontWeight.bold),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -6419,23 +6869,18 @@ class _FlippingWalletCardState extends State<FlippingWalletCard> with SingleTick
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const Text('DONATIONS', style: TextStyle(fontSize: 9, color: Colors.grey)),
+                    Text('${widget.completedCount}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF00D2FF))),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     const Text('LIVES HELPED', style: TextStyle(fontSize: 9, color: Colors.grey)),
-                    Text('${widget.completedCount}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.greenAccent)),
+                    Text('${widget.livesHelped}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.greenAccent)),
                   ],
                 ),
               ],
-            ),
-            Wrap(
-              spacing: 6,
-              children: widget.badges.map<Widget>((b) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: Colors.amber.withOpacity(0.3)),
-                ),
-                child: Text('$b 🎖️', style: const TextStyle(fontSize: 10)),
-              )).toList(),
             ),
             const Center(
               child: Text(
@@ -6455,7 +6900,7 @@ class _FlippingWalletCardState extends State<FlippingWalletCard> with SingleTick
       color: const Color(0xFF0F172A),
       child: Container(
         width: 320,
-        height: 380,
+        height: 365,
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -6480,7 +6925,7 @@ class _FlippingWalletCardState extends State<FlippingWalletCard> with SingleTick
             ),
             const SizedBox(height: 16),
             const Text(
-              'Scan at the blood collection bank to authorize files instantly.',
+              'Scan at the blood collection bank to authorize verification instantly.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey, fontSize: 11),
             ),
@@ -11708,7 +12153,12 @@ class _BloodBanksTabState extends State<BloodBanksTab> {
         headers: {
           if (auth.token.isNotEmpty) 'Authorization': 'Bearer ${auth.token}',
         },
-      ).timeout(const Duration(seconds: 15));
+      ).timeout(const Duration(seconds: 35));
+
+      if (res.statusCode == 401) {
+        if (mounted) auth.logout();
+        return;
+      }
 
       final Map<String, dynamic> data = jsonDecode(res.body) as Map<String, dynamic>;
       if (!mounted) return;
@@ -11796,15 +12246,22 @@ class _BloodBanksTabState extends State<BloodBanksTab> {
           errorMessage = (data['message'] ?? 'Unable to fetch nearby hospitals and blood banks.').toString();
         });
       }
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        isLoading = false;
+        errorKind = 'service_unavailable';
+        errorMessage = 'Nearby hospital directory took too long to respond. Please tap Retry.';
+      });
     } catch (e) {
       if (!mounted) return;
       final msg = e.toString().toLowerCase();
-      final bool isNet = msg.contains('socket') || msg.contains('timeout') || msg.contains('failed host') || msg.contains('clientexception');
+      final bool isNet = msg.contains('socket') || msg.contains('failed host') || msg.contains('clientexception');
       setState(() {
         isLoading = false;
         errorKind = isNet ? 'network_error' : 'api_error';
         errorMessage = isNet
-            ? 'Internet connection or backend server unavailable. Check your connection and tap Retry.'
+            ? 'Backend server unavailable (${auth.apiBaseUrl}). Verify the backend is running and tap Retry.'
             : 'Unable to load nearby hospitals right now. Please tap Retry.';
       });
     }

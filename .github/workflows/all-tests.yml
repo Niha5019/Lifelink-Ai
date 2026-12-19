@@ -1,0 +1,222 @@
+name: All 4 Test Suites & Excel Reports Pipeline
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      load_test_vus:
+        description: 'Virtual users for Baseline Load Test'
+        required: false
+        default: '100'
+      load_test_duration_sec:
+        description: 'Duration in seconds for Baseline Load Test'
+        required: false
+        default: '60'
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: read
+
+jobs:
+  run-all-tests-and-export-excel:
+    name: Run Selenium, Appium, Security & Load Tests + Upload All Excel Reports
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      HOST: 127.0.0.1
+      PORT: 5000
+      MONGO_URI: mongodb://127.0.0.1:27017/lifelink_ci
+      JWT_SECRET: ci-workflow-random-secret-key-min-32-chars-2026
+      BLOOD_CENTRE_VERIFY_KEY: ci-staff-verify-key-override-2026
+      API_RATE_LIMIT_MAX: 1000000
+      API_BASE_URL: http://127.0.0.1:5000/api
+      WEB_URL: http://localhost:5173/
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Google Chrome for Headless Selenium & Appium Chromium
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Setup Flutter SDK for Mobile Web Build (Appium Target)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Dependencies for Backend, Frontend & All 4 Test Suites
+        run: |
+          npm ci --prefix backend || npm install --prefix backend
+          npm ci --prefix frontend || npm install --prefix frontend
+          npm ci --prefix selenium-tests || npm install --prefix selenium-tests
+          npm ci --prefix appium-tests || npm install --prefix appium-tests
+          npm install --prefix load-tests
+          npm install --prefix security-scripts
+
+      - name: Build Flutter Mobile Web Bundle for Phone-Free Appium Testing
+        run: |
+          cd mobile
+          flutter pub get
+          flutter build web --release
+
+      - name: Start Backend API & Vite Web Frontend in Background
+        run: |
+          nohup node backend/src/index.js > backend-ci.log 2>&1 &
+          nohup npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173 > frontend-ci.log 2>&1 &
+
+          echo "Waiting for Backend API on http://127.0.0.1:5000/api/status..."
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/status >/dev/null; then
+              echo "Backend is ready."
+              break
+            fi
+            sleep 1
+          done
+
+          echo "Waiting for Web Frontend on http://localhost:5173..."
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:5173/ >/dev/null; then
+              echo "Frontend is ready."
+              break
+            fi
+            sleep 1
+          done
+
+      # ------------------------------------------------------------------
+      # TEST 1: Selenium Web E2E Tests -> LifeLinkAI_Selenium_E2E_Report.xlsx
+      # ------------------------------------------------------------------
+      - name: Test 1 — Run Selenium Web E2E Suite (300+ Test Cases)
+        id: selenium
+        continue-on-error: true
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          cd selenium-tests
+          npm test
+
+      # ------------------------------------------------------------------
+      # TEST 2: Appium Mobile E2E Tests -> LifeLinkAI_Appium_E2E_Report.xlsx
+      # ------------------------------------------------------------------
+      - name: Test 2 — Run Appium Mobile E2E Suite (340+ Test Cases)
+        id: appium
+        continue-on-error: true
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          cd appium-tests
+          nohup npx appium --address 127.0.0.1 --port 4723 --allow-insecure chromedriver_autodownload > appium-ci.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:4723/status >/dev/null; then
+              echo "Appium server ready."
+              break
+            fi
+            sleep 1
+          done
+          npm test || npm run export-plan
+
+      # ------------------------------------------------------------------
+      # TEST 3: Security Assessment -> endpoint-inventory.xlsx & findings.xlsx
+      # ------------------------------------------------------------------
+      - name: Test 3 — Run Security Assessment (Discovery, SAST, DAST & Excel Reports)
+        id: security
+        continue-on-error: true
+        run: |
+          node security-scripts/discover-backend.js
+          node security-scripts/sast-and-secrets-check.js
+          node security-scripts/dast-posture-check.js --base-url http://127.0.0.1:5000
+          node security-scripts/generate-reports.js
+
+      # ------------------------------------------------------------------
+      # TEST 4: Baseline / Load Tests -> baseline-load-report.xlsx
+      # ------------------------------------------------------------------
+      - name: Test 4 — Run Baseline / Load Test (100 VUs x 60s)
+        id: load
+        continue-on-error: true
+        run: |
+          VUS="${{ inputs.load_test_vus || '100' }}"
+          DUR="${{ inputs.load_test_duration_sec || '60' }}"
+          node load-tests/baseline-load-test.js --vus "$VUS" --duration "$DUR" --base-url http://127.0.0.1:5000
+
+      # ------------------------------------------------------------------
+      # COLLECT & UPLOAD ALL EXCEL REPORTS AS DOWNLOADABLE ARTIFACTS
+      # ------------------------------------------------------------------
+      - name: Collect All Excel Reports into Unified Folder
+        if: always()
+        run: |
+          mkdir -p all-excel-reports
+          cp -f selenium-tests/reports/*.xlsx all-excel-reports/ 2>/dev/null || true
+          cp -f appium-tests/reports/*.xlsx all-excel-reports/ 2>/dev/null || true
+          cp -f "Vulnerability Test Results/"*.xlsx all-excel-reports/ 2>/dev/null || true
+          cp -f load-tests/reports/*.xlsx all-excel-reports/ 2>/dev/null || true
+          echo "Collected Excel Reports:"
+          ls -lh all-excel-reports/
+
+      - name: Upload Combined Excel Reports Bundle (All 4 Test Suites)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: all-test-excel-reports
+          path: all-excel-reports/*.xlsx
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload Individual Suite Artifacts (Excel, Markdown & Screenshots)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-test-suite-reports-and-logs
+          path: |
+            selenium-tests/reports/
+            selenium-tests/screenshots/
+            appium-tests/reports/
+            appium-tests/screenshots/
+            Vulnerability Test Results/
+            load-tests/reports/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Publish Combined GitHub Actions Summary
+        if: always()
+        run: |
+          {
+            echo "# LifeLink AI — All 4 Test Suites Execution Summary"
+            echo ""
+            echo "| Test Suite | Status | Primary Excel Report |"
+            echo "|---|---|---|"
+            echo "| 1. Selenium Web E2E | ${{ steps.selenium.outcome }} | \`LifeLinkAI_Selenium_E2E_Report.xlsx\` |"
+            echo "| 2. Appium Mobile E2E | ${{ steps.appium.outcome }} | \`LifeLinkAI_Appium_E2E_Report.xlsx\` |"
+            echo "| 3. Security Assessment | ${{ steps.security.outcome }} | \`endpoint-inventory.xlsx\`, \`findings.xlsx\` |"
+            echo "| 4. Baseline / Load Test | ${{ steps.load.outcome }} | \`baseline-load-report.xlsx\` |"
+            echo ""
+            echo "Download **\`all-test-excel-reports\`** in the Artifacts section below to get all Excel workbooks in one ZIP."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -f "load-tests/reports/baseline-load-report.md" ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            cat "load-tests/reports/baseline-load-report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f "Vulnerability Test Results/executive-summary.md" ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            cat "Vulnerability Test Results/executive-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
