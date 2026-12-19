@@ -819,12 +819,12 @@ async function main() {
         module: 'Application Loading & Initialization',
         scenario: 'Verify http://localhost:5173/ returns HTTP 200 React Vite HTML shell',
         steps: 'Fetch http://localhost:5173/ and inspect status code & #root mount node',
-        expected: 'HTTP 200 with <div id="root"></div> and /src/main.jsx entry module'
+        expected: 'HTTP 200 with #root mount container and /src/main.jsx entry module'
       },
       async () => {
         const res = await fetch(NORMALIZED_BASE_URL);
         const html = await res.text();
-        runner.assert(res.status === 200 && html.includes('<div id="root"></div>'), `Unexpected status=${res.status}`);
+        runner.assert(res.status === 200 && html.includes('id="root"') && html.includes('/src/main.jsx'), `Unexpected status=${res.status}`);
         return 'HTTP 200 returned valid Vite React HTML shell';
       }
     );
@@ -834,7 +834,7 @@ async function main() {
         module: 'Application Loading & Initialization',
         scenario: 'Open http://localhost:5173/ in headless Chrome and verify document title',
         steps: 'Navigate Chrome to http://localhost:5173/ and inspect document.title',
-        expected: 'Document title contains "LifeLink AI - Unified Blood Management Platform"'
+        expected: 'Document title contains "LifeLink AI"'
       },
       async () => {
         await runner.goLanding();
@@ -2079,7 +2079,7 @@ async function main() {
       { nav: 'Eligibility & Donate', expectedText: 'Blood Donation Portal' },
       { nav: 'Notifications', expectedText: 'Notifications Center' },
       { nav: 'Live Map & Tracking', expectedText: 'Live Blood Coordination Map' },
-      { nav: 'Certificates & Rewards', expectedText: 'Savior Virtual Wallet & QR Certificate' },
+      { nav: 'Certificates & Rewards', expectedText: 'LifeLink AI Savior Wallet' },
       { nav: 'Hospitals & Blood Banks', expectedText: 'Nearby Hospitals & Blood Banks' },
       { nav: 'Profile, GPS & Settings', expectedText: 'Profile & Settings' },
       { nav: 'Dashboard Overview', expectedText: 'Active Donation Commitment' }
@@ -2270,7 +2270,7 @@ async function main() {
     );
 
     await runner.clickSidebarItem('Certificates & Rewards');
-    await runner.waitForText('Savior Virtual Wallet & QR Certificate');
+    await runner.waitForText('LifeLink AI Savior Wallet');
 
     await runner.runCase(
       {
@@ -2293,14 +2293,14 @@ async function main() {
     await runner.runCase(
       {
         module: 'Certificates & Rewards',
-        scenario: 'Verify Donor Achievements and Supply vs Demand analytics charts render',
-        steps: 'Check Donor Achievements badges and SVG charts',
-        expected: 'First Savior, Bronze/Silver/Hero Donor cards and SVG charts render cleanly'
+        scenario: 'Verify Digital Achievement Badges and Supply vs Demand analytics charts render',
+        steps: 'Check Digital Achievement Badges cards and SVG charts',
+        expected: 'Bronze/Silver/Gold Savior badges and SVG charts render cleanly'
       },
       async () => {
         const body = await runner.getBodyText();
         const svgCount = await driver.executeScript('return document.querySelectorAll("svg.chart-svg").length;');
-        runner.assert(body.includes('Donor Achievements') && body.includes('First Savior') && svgCount >= 2, `svgCount=${svgCount}`);
+        runner.assert(body.includes('Digital Achievement Badges') && body.includes('Bronze Savior') && svgCount >= 2, `svgCount=${svgCount}`);
         return `Verified achievements and ${svgCount} analytics SVG charts`;
       }
     );
