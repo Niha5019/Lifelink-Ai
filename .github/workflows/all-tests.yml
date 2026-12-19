@@ -57,7 +57,11 @@ jobs:
 
       - name: Setup Google Chrome for Headless Selenium & Appium Chromium
         id: chrome
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: 'stable'
+          install-chromedriver: true
+          install-dependencies: true
 
       - name: Setup Flutter SDK for Mobile Web Build (Appium Target)
         uses: subosito/flutter-action@v2
@@ -111,7 +115,10 @@ jobs:
         continue-on-error: true
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          CHROMEDRIVER_PATH: ${{ steps.chrome.outputs.chromedriver-path }}
         run: |
+          echo "Chrome binary: $CHROME_PATH ($("$CHROME_PATH" --version || true))"
+          echo "ChromeDriver binary: $CHROMEDRIVER_PATH ($("$CHROMEDRIVER_PATH" --version || true))"
           cd selenium-tests
           npm test
 
@@ -219,4 +226,19 @@ jobs:
           if [ -f "Vulnerability Test Results/executive-summary.md" ]; then
             echo "" >> "$GITHUB_STEP_SUMMARY"
             cat "Vulnerability Test Results/executive-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Verify Overall Pipeline Test Outcomes
+        if: always()
+        run: |
+          echo "1. Selenium Web E2E    : ${{ steps.selenium.outcome }}"
+          echo "2. Appium Mobile E2E   : ${{ steps.appium.outcome }}"
+          echo "3. Security Assessment : ${{ steps.security.outcome }}"
+          echo "4. Baseline / Load     : ${{ steps.load.outcome }}"
+          if [ "${{ steps.selenium.outcome }}" != "success" ] || \
+             [ "${{ steps.appium.outcome }}" != "success" ] || \
+             [ "${{ steps.security.outcome }}" != "success" ] || \
+             [ "${{ steps.load.outcome }}" != "success" ]; then
+            echo "::error::One or more test suites failed. Check the summary table and uploaded reports."
+            exit 1
           fi
